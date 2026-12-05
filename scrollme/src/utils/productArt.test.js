@@ -1,5 +1,6 @@
 import { artType, coloursFor, colourName, productArt } from './productArt';
 import { imageSrc, PLACEHOLDER_IMAGE } from './imageFallback';
+import { markFor } from '../brandMarks';
 
 const svg = (url) => decodeURIComponent(url.replace('data:image/svg+xml;charset=UTF-8,', ''));
 
@@ -160,6 +161,18 @@ test('every kind of drawing is a valid picture with no missing values', () => {
   }
   for (const sub of ['perfume', 'body-spray', 'gift-sets']) kinds.add(artType({ category: 'fragrance', subcategory: sub, name: 'Scent' }));
   expect(kinds.size).toBeGreaterThanOrEqual(45);
+});
+
+test('puts the brand logo on the product, or its name when there is no logo', () => {
+  const nike = svg(productArt({ category: 'shoes-boots', subcategory: 'trainers', name: 'Nike Air Force 1 – White', brand: 'Nike' }));
+  expect(nike).toContain(markFor('Nike').path);
+  expect(markFor('Air Jordan')).toBe(markFor('Jordan'));
+  const boss = svg(productArt({ category: 'clothing', subcategory: 'polo-shirts', name: 'BOSS Polo – Navy', brand: 'BOSS' }));
+  expect(markFor('BOSS')).toBeNull();
+  expect(boss.match(/>BOSS</g)).toHaveLength(2);
+  // No spot for a logo: only the label under the drawing.
+  const coat = svg(productArt({ category: 'coats-jackets', subcategory: 'overcoats', name: 'Wool Coat – Camel', brand: 'BOSS' }));
+  expect(coat.match(/>BOSS</g)).toHaveLength(1);
 });
 
 test('uses a real photo when there is one and the drawing otherwise', () => {

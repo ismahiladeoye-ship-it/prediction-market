@@ -3,6 +3,8 @@
 // "Illustration" label. They are drawn here, so no photo is copied from
 // anyone, and a real photo uploaded in Admin always replaces them.
 
+import { markFor } from '../brandMarks';
+
 const BACKGROUND = '#f3f2ef';
 
 // Colour words used in product names, with a typical shade for each.
@@ -1068,7 +1070,6 @@ const drawings = {
       sheen('M186 158 L198 158 L198 312 L190 312 Z', 0.18) +
       sheen('M120 156 L180 156 L176 168 L124 168 Z', 0.22) +
       box(118, 210, 64, 48, 4, '#ffffff', '#d4d4d0', 0.8, 'fill-opacity="0.85"') +
-      line('M130 226 L170 226', '#6a6a6a', 2) +
       line('M134 238 L166 238 M140 246 L160 246', '#9a9a9a', 1.4) +
       box(130, 126, 40, 26, 3, 'url(#g)', '#8f8f8c', 1.4) +
       [132, 138, 144].map((y) => line(`M130 ${y} L170 ${y}`, '#8f8f8c', 1, 'stroke-opacity="0.6"')).join('') +
@@ -1533,6 +1534,77 @@ const drawings = {
     line('M110 150 L170 150 M110 170 L150 170', c.detail, 3, 'stroke-opacity="0.4"'),
 };
 
+// Where the brand's logo sits on each kind of drawing, and what it sits on:
+// 'body' the main colour, 'trim' the second colour, 'side' a trainer's side
+// panel, 'label' a white label. Kinds without a spot show no logo.
+const LOGO_SPOTS = {
+  tshirt: [{ x: 166, y: 110, w: 26, h: 16, on: 'body' }],
+  polo: [{ x: 168, y: 112, w: 22, h: 14, on: 'body' }],
+  shirt: [{ x: 165, y: 114, w: 24, h: 12, on: 'body' }],
+  sweatshirt: [{ x: 166, y: 116, w: 26, h: 16, on: 'body' }],
+  'zip-sweat': [{ x: 166, y: 118, w: 24, h: 15, on: 'body' }],
+  hoodie: [{ x: 124, y: 176, w: 52, h: 28, on: 'body' }],
+  'zip-hoodie': [{ x: 166, y: 128, w: 26, h: 16, on: 'body' }],
+  'track-jacket': [{ x: 166, y: 114, w: 24, h: 15, on: 'body' }],
+  jacket: [{ x: 166, y: 108, w: 24, h: 15, on: 'body' }],
+  puffer: [{ x: 166, y: 98, w: 24, h: 14, on: 'body' }],
+  gilet: [{ x: 166, y: 98, w: 24, h: 14, on: 'body' }],
+  joggers: [{ x: 172, y: 104, w: 24, h: 15, on: 'body' }],
+  shorts: [{ x: 178, y: 196, w: 26, h: 16, on: 'body' }],
+  leggings: [{ x: 136, y: 62, w: 28, h: 14, on: 'trim' }],
+  'sports-bra': [{ x: 134, y: 202, w: 32, h: 14, on: 'trim' }],
+  trainer: [
+    { x: 146, y: 222, w: 58, h: 20, on: 'side', rotate: -8 },
+    { x: 185, y: 165, w: 14, h: 7, on: 'label' },
+  ],
+  slider: [{ x: 128, y: 226, w: 56, h: 16, on: 'body' }],
+  boot: [{ x: 214, y: 150, w: 22, h: 14, on: 'body' }],
+  'tall-boot': [{ x: 148, y: 120, w: 30, h: 16, on: 'body' }],
+  bottle: [{ x: 124, y: 213, w: 52, h: 20, on: 'label' }],
+  can: [{ x: 118, y: 202, w: 64, h: 22, on: 'trim' }],
+  giftbox: [{ x: 70, y: 250, w: 60, h: 26, on: 'body' }],
+  cap: [{ x: 128, y: 154, w: 44, h: 28, on: 'body' }],
+  beanie: [{ x: 142, y: 240, w: 16, h: 16, on: 'label' }],
+  wallet: [{ x: 116, y: 238, w: 68, h: 20, on: 'body' }],
+  socks: [{ x: 124, y: 70, w: 32, h: 18, on: 'trim' }],
+  backpack: [{ x: 124, y: 236, w: 52, h: 26, on: 'trim' }],
+  crossbody: [{ x: 130, y: 226, w: 40, h: 18, on: 'trim' }],
+  holdall: [{ x: 116, y: 206, w: 68, h: 30, on: 'body' }],
+  tote: [{ x: 96, y: 200, w: 108, h: 44, on: 'body' }],
+  handbag: [{ x: 114, y: 240, w: 72, h: 26, on: 'body' }],
+  pouch: [{ x: 106, y: 214, w: 88, h: 32, on: 'body' }],
+  phone: [{ x: 194, y: 148, w: 32, h: 38, on: 'body' }],
+  speaker: [{ x: 116, y: 122, w: 68, h: 16, on: 'body' }],
+  camera: [{ x: 58, y: 198, w: 46, h: 14, on: 'body' }],
+};
+// The tracksuit's top and joggers are drawn smaller: their spots, scaled.
+const scaleSpot = (spot, dx, dy, k) => ({ ...spot, x: dx + spot.x * k, y: dy + spot.y * k, w: spot.w * k, h: spot.h * k });
+const spotsFor = (type, opts) =>
+  type === 'tracksuit'
+    ? [scaleSpot(LOGO_SPOTS[opts.hood ? 'hoodie' : 'track-jacket'][0], -16, 58, 0.6), scaleSpot(LOGO_SPOTS.joggers[0], 118, 80, 0.58)]
+    : LOGO_SPOTS[type] || [];
+
+const contrast = (hex) => (luminance(hex) < 0.45 ? '#f4f4f2' : '#1c1c1e');
+
+// The brand's mark fitted into a spot, or its name when there is no mark.
+const logoAt = (spot, brand, colour) => {
+  const turn = spot.rotate ? ` transform="rotate(${spot.rotate} ${spot.x + spot.w / 2} ${spot.y + spot.h / 2})"` : '';
+  const mark = markFor(brand);
+  if (mark) {
+    const [vx, vy, vw, vh] = mark.viewBox.split(' ').map(Number);
+    const k = Math.min(spot.w / vw, spot.h / vh);
+    const tx = spot.x + (spot.w - vw * k) / 2 - vx * k;
+    const ty = spot.y + (spot.h - vh * k) / 2 - vy * k;
+    const rule = mark.evenodd ? ' fill-rule="evenodd"' : '';
+    return `<g${turn}><path d="${mark.path}" fill="${colour}"${rule} transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${k.toFixed(4)})"/></g>`;
+  }
+  const text = brand.toUpperCase();
+  // A small name, like a woven label, never a big print.
+  const size = Math.min(spot.h * 0.8, spot.w / (text.length * 0.66), 8);
+  if (size < 3.6) return '';
+  return `<text x="${spot.x + spot.w / 2}" y="${spot.y + spot.h / 2 + size * 0.36}" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="${size.toFixed(1)}" letter-spacing="0.3" fill="${colour}" text-anchor="middle"${turn}>${escapeXml(text)}</text>`;
+};
+
 const escapeXml = (text) =>
   String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
@@ -1603,6 +1675,7 @@ const paletteFor = ({ main, trim, last }, type) => {
     T: 'url(#t)',
     S: 'url(#s)',
     A: accent ? 'url(#a)' : dark ? lighten(main, 0.06) : darken(main, light ? 0.05 : 0.1),
+    sideHex: accent || (dark ? lighten(main, 0.06) : darken(main, light ? 0.05 : 0.1)),
     defs:
       gradient('m', main) +
       gradient('t', trimHex) +
@@ -1635,6 +1708,14 @@ export const productArt = (item = {}) => {
     `<defs>${c.defs}</defs>` +
     `<rect width="300" height="400" fill="${BACKGROUND}"/>` +
     drawings[type](c, opts) +
+    (brand
+      ? spotsFor(type, opts)
+          .map((spot) => {
+            const under = { body: colours.main, trim: c.trimHex, side: c.sideHex, label: '#f4f2ec' }[spot.on];
+            return logoAt(spot, brand, contrast(under));
+          })
+          .join('')
+      : '') +
     (brand
       ? `<text x="150" y="362" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="2.5" fill="#6b6b6b" text-anchor="middle">${escapeXml(brand.toUpperCase())}</text>`
       : '') +
