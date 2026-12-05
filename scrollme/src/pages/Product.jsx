@@ -20,6 +20,7 @@ import { getErrorMessage } from '../api/client';
 import { formatPrice, retailSaving } from '../utils/format';
 import { placementLabel } from '../utils/taxonomy';
 import { imageSrc, fallbackTo, illustrativePhoto } from '../utils/imageFallback';
+import { shopPhotosFor } from '../utils/shopPhoto';
 import { swatchBackground } from '../utils/colourSwatch';
 import SizeGuide from '../components/SizeGuide';
 import { HiOutlineArrowPath, HiOutlineCheckCircle, HiOutlineTruck } from 'react-icons/hi2';
@@ -69,7 +70,7 @@ const Product = () => {
     const item = [product.name, size && `size ${size}`].filter(Boolean).join(', ');
     navigate(`/contact-us?type=price&item=${encodeURIComponent(item)}`);
   };
-  const photos = product?.images?.length ? product.images : [product?.imageUrl];
+  const photos = product?.images?.length ? product.images : shopPhotosFor(product) || [product?.imageUrl];
   const mainPhoto = photos[photo] || photos[0];
   const lookAlike = product ? illustrativePhoto(mainPhoto, product) : null;
   const needsSize = Boolean(product?.sizes?.length);
