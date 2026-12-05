@@ -96,6 +96,72 @@ test('draws a hoodie for a hoodie set and keeps every drawing well formed', () =
   expect(kinds).toHaveLength(10);
 });
 
+test('every kind of drawing is a valid picture with no missing values', () => {
+  const subs = [
+    't-shirts',
+    'polo-shirts',
+    'shirts',
+    'hoodies-sweatshirts',
+    'joggers',
+    'jeans',
+    'trousers',
+    'leggings',
+    'shorts',
+    'skirts',
+    'tracksuits',
+    'sports-bras',
+    'track-jackets',
+    'puffer-jackets',
+    'gilets',
+    'overcoats',
+    'bomber-jackets',
+    'trainers',
+    'boots',
+    'knee-high-boots',
+    'loafers',
+    'heels',
+    'sliders',
+    'caps',
+    'hats-beanies',
+    'watches',
+    'smart-watches',
+    'belts',
+    'wallets',
+    'sunglasses',
+    'scarves',
+    'socks',
+    'backpacks',
+    'crossbody-bags',
+    'holdalls',
+    'tote-bags',
+    'handbags',
+    'wash-bags',
+    'mobile-phones',
+    'tablets',
+    'laptops',
+    'headphones',
+    'earbuds',
+    'speakers',
+    'consoles',
+    'controllers',
+    'games',
+    'cameras',
+  ];
+  const kinds = new Set();
+  for (const sub of subs) {
+    for (const colour of ['Black', 'White', 'Navy/Red/White']) {
+      const item = { category: 'x', subcategory: sub, name: `Item – ${colour}`, brand: 'Brand' };
+      kinds.add(artType(item));
+      const art = svg(productArt(item));
+      expect([sub, /undefined|NaN|null/.test(art)]).toEqual([sub, false]);
+      const doc = new DOMParser().parseFromString(art, 'image/svg+xml');
+      expect([sub, doc.getElementsByTagName('parsererror').length]).toEqual([sub, 0]);
+    }
+  }
+  for (const sub of ['perfume', 'body-spray', 'gift-sets']) kinds.add(artType({ category: 'fragrance', subcategory: sub, name: 'Scent' }));
+  expect(kinds.size).toBeGreaterThanOrEqual(45);
+});
+
 test('uses a real photo when there is one and the drawing otherwise', () => {
   expect(imageSrc('https://img.example/a.jpg', { name: 'A' })).toBe('https://img.example/a.jpg');
   expect(imageSrc('', { name: 'Nike Hoodie – Red' })).toMatch(/^data:image\/svg\+xml/);
