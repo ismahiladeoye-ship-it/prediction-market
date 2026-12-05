@@ -23,6 +23,25 @@ test('draws the right kind of item from its menu, then its name', () => {
     // Cart and order lines may not carry the sub-menu: the name decides.
     [{ category: 'clothing', name: 'HUGO 734 Extra Slim Fit Jeans – Black' }, 'jeans'],
     [{ name: 'Something Else' }, 'tag'],
+    // Drawings that used to be wrong.
+    [{ category: 'coats-jackets', subcategory: 'puffer-jackets', name: 'Moncler Maya Short Down Jacket – Black' }, 'puffer'],
+    [{ category: 'phones-tablets', subcategory: 'mobile-phones', name: 'Apple iPhone 17 256GB – Sage' }, 'phone'],
+    [{ category: 'phones-tablets', subcategory: 'tablets', name: 'Apple iPad 11-inch (A16) 256GB Wi-Fi – Silver' }, 'tablet'],
+    [{ category: 'bags', subcategory: 'wash-bags', name: 'Louis Vuitton Dopp Kit – Monogram Eclipse Reverse/Turquoise' }, 'pouch'],
+    [{ category: 'activewear', subcategory: 'sports-bras', name: 'Sweaty Betty Medium Impact Sports Bra – Khaki Brown' }, 'sports-bra'],
+    [
+      {
+        category: 'activewear',
+        subcategory: 'track-jackets',
+        name: "Sweaty Betty Runner's High Reflective Training Jacket – Black Reflective",
+      },
+      'track-jacket',
+    ],
+    // Without its menu, the name still says jacket, not trainer.
+    [{ category: 'activewear', name: "Sweaty Betty Runner's High Reflective Training Jacket – Black Reflective" }, 'jacket'],
+    [{ category: 'activewear', subcategory: 'leggings', name: 'Girlfriend Collective Leggings – Moss' }, 'leggings'],
+    [{ category: 'fragrance', subcategory: 'perfume', name: 'Jean Paul Gaultier Scandal Absolu 30ml' }, 'bottle'],
+    [{ category: 'fragrance', subcategory: 'gift-sets', name: 'Clarins Eau Dynamisante Collection Gift Set 100ml' }, 'giftbox'],
   ];
   for (const [item, type] of cases) expect([item.name, artType(item)]).toEqual([item.name, type]);
 });
@@ -46,6 +65,35 @@ test('labels the drawing with the brand and "Illustration", safely escaped', () 
   const nasty = svg(productArt({ name: 'X', brand: '<script>"&' }));
   expect(nasty).not.toContain('<script>');
   expect(nasty).toContain('&lt;SCRIPT&gt;&quot;&amp;');
+});
+
+test('draws a hoodie for a hoodie set and keeps every drawing well formed', () => {
+  const set = svg(
+    productArt({ category: 'activewear', subcategory: 'tracksuits', name: "Alo Yoga Men's Accolade Hoodie & Sweatpant Set – Black" })
+  );
+  const zip = svg(productArt({ category: 'activewear', subcategory: 'tracksuits', name: 'Nike Air Tracksuit – Black' }));
+  expect(set).not.toEqual(zip);
+  // One attribute each: a repeated attribute would make the picture fail to load.
+  const kinds = ['phone', 'tablet', 'puffer', 'pouch', 'sports-bra', 'backpack', 'sunglasses', 'earbuds', 'smartwatch', 'giftbox'];
+  for (const sub of [
+    'mobile-phones',
+    'tablets',
+    'puffer-jackets',
+    'wash-bags',
+    'sports-bras',
+    'backpacks',
+    'sunglasses',
+    'earbuds',
+    'smart-watches',
+    'gift-sets',
+  ]) {
+    const art = svg(productArt({ category: sub === 'gift-sets' ? 'fragrance' : 'x', subcategory: sub, name: 'Item – Black' }));
+    for (const tag of art.match(/<[a-z]+ [^>]*>/g)) {
+      const names = [...tag.matchAll(/\s([a-z-]+)="/g)].map((m) => m[1]);
+      expect([tag, new Set(names).size]).toEqual([tag, names.length]);
+    }
+  }
+  expect(kinds).toHaveLength(10);
 });
 
 test('uses a real photo when there is one and the drawing otherwise', () => {
