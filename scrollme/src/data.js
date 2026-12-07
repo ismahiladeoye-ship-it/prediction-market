@@ -13,7 +13,7 @@ export const storeConfig = {
   ],
   // Show the hero photos in black and white. Off: the owner chose colour (Nov 2026).
   heroMono: false,
-  // Home page hero. The footwear, caps and cold-weather slides are the owner's photos,
+  // Home page hero. The footwear, caps, cold-weather and denim slides are the owner's photos,
   // used with permission (public/hero; the receipt in the caps photo is blurred). The others are
   // Pexels licence (free for commercial use), product only. The caps slide is about
   // sourcing anything, so it opens the "Source an item" form.
@@ -46,13 +46,13 @@ export const storeConfig = {
       position: 'center 10%',
     },
     {
-      id: 'hoodies',
-      title: 'Hoodies & sweats',
-      subtitle: 'Everyday staples',
+      id: 'denim',
+      title: 'Denim, sourced',
+      subtitle: 'Statement jeans and more',
       cta: 'Shop',
-      link: '/products?category=clothing&subcategory=hoodies-sweatshirts',
-      img: pexels(31961168),
-      position: 'center 40%',
+      link: '/products?category=clothing&subcategory=jeans',
+      img: '/hero/denim-owner.webp',
+      position: 'center 45%',
     },
     {
       id: 'all',
