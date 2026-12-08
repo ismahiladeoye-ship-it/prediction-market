@@ -202,7 +202,7 @@ const ProductGallery = ({
   const categoryOptions = categoriesOf(department).map((c) => [c.slug, c.title]);
   const subcategoryOptions = category ? subcategoriesOf(department, category).map((sc) => [sc.slug, sc.title]) : [];
 
-  const heading = title || (q ? `Results for “${q}”` : category ? categoryTitle(department, category) : 'Products Gallery');
+  const heading = title || (q ? `Results for “${q}”` : category ? categoryTitle(department, category) : 'All products');
   const hasFilters = Boolean(
     q || (!fixedDepartment && department) || (!fixedCategory && category) || (!fixedSubcategory && subcategory) || brand || inStock
   );
@@ -271,7 +271,7 @@ const ProductGallery = ({
           )}
           <Box minW={{ base: '100%', sm: '180px' }}>
             <Text fontSize='sm' fontWeight={600} mb={1}>
-              Sort Products
+              Sort by
             </Text>
             <Select
               bg='var(--surface)'

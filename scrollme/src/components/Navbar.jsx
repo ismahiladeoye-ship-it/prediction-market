@@ -414,7 +414,7 @@ const Navbar = () => {
   };
 
   const cartLink = (
-    <IconLink to='/cart' aria-label={`Cart, ${totalQuantity || 0} ${totalQuantity === 1 ? 'item' : 'items'}`}>
+    <IconLink to='/cart' aria-label={`Bag, ${totalQuantity || 0} ${totalQuantity === 1 ? 'item' : 'items'}`}>
       <BagLabel aria-hidden='true'>Bag ({totalQuantity || 0})</BagLabel>
     </IconLink>
   );
