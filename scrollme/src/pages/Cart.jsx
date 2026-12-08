@@ -309,8 +309,8 @@ const Cart = () => {
       .then(() => {
         if (silent) return;
         toast({
-          title: 'Product removed from cart.',
-          description: 'The item has been successfully removed from your cart.',
+          title: 'Removed from your bag.',
+          description: 'The item has been removed from your bag.',
           status: 'success',
           duration: 3000,
           isClosable: true,
@@ -319,7 +319,7 @@ const Cart = () => {
       .catch(() => {
         toast({
           title: 'Error removing product.',
-          description: 'There was an issue removing the item from your cart.',
+          description: 'There was a problem removing the item from your bag.',
           status: 'error',
           duration: 3000,
           isClosable: true,
