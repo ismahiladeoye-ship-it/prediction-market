@@ -2,7 +2,7 @@ import styled from 'styled-components';
 import Navbar from '../components/Navbar';
 import { mobile, tablet } from '../responsive';
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useState } from 'react';
 import Footer from '../components/Footer';
 import { getProductByIdAPI } from '../services/products/productService';
@@ -21,6 +21,7 @@ import { formatPrice, retailSaving } from '../utils/format';
 import { placementLabel } from '../utils/taxonomy';
 import { imageSrc, fallbackTo, illustrativePhoto } from '../utils/imageFallback';
 import { shopPhotosFor } from '../utils/shopPhoto';
+import useProductSeo from '../utils/productSeo';
 import { swatchBackground } from '../utils/colourSwatch';
 import SizeGuide from '../components/SizeGuide';
 import { HiOutlineArrowPath, HiOutlineCheckCircle, HiOutlineTruck } from 'react-icons/hi2';
@@ -61,6 +62,13 @@ const Product = () => {
     };
     fetchProduct();
   }, [productId]);
+
+  // Search result title, description and Google's product details.
+  const seoProduct = useMemo(
+    () => (product && !product.images?.length && shopPhotosFor(product) ? { ...product, images: shopPhotosFor(product) } : product),
+    [product]
+  );
+  useProductSeo(seoProduct);
 
   const outOfStock = product?.inStock === false;
   // Price-on-request items: no price and no bag; shoppers ask for a price.

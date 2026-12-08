@@ -14,6 +14,7 @@ const priceSyncController = require('./controllers/priceSyncController');
 const priceSyncRoute = require('./routes/priceSyncRoute');
 const { releaseExpiredOrders } = require('./services/orders');
 const { serveStaticSite } = require('./middleware/staticSite');
+const seoRoute = require('./routes/seoRoute');
 const authRoutes = require('./routes/authRoute');
 const cartRoute = require('./routes/cartRoute');
 const productRoute = require('./routes/productRoute');
@@ -87,6 +88,9 @@ const createApp = () => {
       res.json({ released: await releaseExpiredOrders() });
     })
   );
+
+  // Sitemap and Google Shopping feed (cached by the CDN for an hour).
+  app.use(seoRoute);
 
   // Uploaded product photos: random names, re-encoded WebP, never change.
   // Served before the rate limiter because a product grid loads many at once.
