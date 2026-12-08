@@ -45,6 +45,15 @@ const Main = styled.main`
   a {
     text-decoration: underline;
   }
+  .link-button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 `;
 
 const Updated = styled.p`

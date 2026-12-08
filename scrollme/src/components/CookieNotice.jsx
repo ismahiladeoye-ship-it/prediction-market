@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
+import { OPEN_COOKIE_SETTINGS, acceptAnalytics, analyticsEnabled, getConsent, rejectAnalytics } from '../utils/analytics';
 
-// Remembers on this device that the notice was dismissed.
+// Remembers on this device that the simple notice was dismissed.
 export const COOKIE_NOTICE_KEY = 'gis-cookie-notice';
 
 const Card = styled.section`
@@ -38,12 +39,13 @@ const Card = styled.section`
 const Actions = styled.div`
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
   button {
     height: 44px;
     padding: 0 24px;
-    border: none;
+    border: 2px solid var(--ink);
     border-radius: 999px;
     background: var(--ink);
     color: var(--paper);
@@ -51,6 +53,11 @@ const Actions = styled.div`
     font-weight: 600;
     letter-spacing: 0.08em;
     cursor: pointer;
+  }
+  /* Reject is as easy to press as Accept: same size, outlined. */
+  button.outline {
+    background: transparent;
+    color: var(--ink);
   }
   a {
     padding: 0 8px;
@@ -60,7 +67,7 @@ const Actions = styled.div`
   }
 `;
 
-const seen = () => {
+const dismissedSimple = () => {
   try {
     return localStorage.getItem(COOKIE_NOTICE_KEY) === 'ok';
   } catch {
@@ -68,15 +75,24 @@ const seen = () => {
   }
 };
 
-// First-visit notice that the shop only uses the cookies it needs (Privacy page,
-// "Cookies and storage on your device"). These need no consent under UK rules,
-// so it tells people rather than asking. If tracking or advertising cookies are
-// ever added, this must become an Accept / Reject choice that runs before them.
+const needsAnswer = () => (analyticsEnabled() ? getConsent() === null : !dismissedSimple());
+
+// First-visit cookie notice (Privacy page, "Cookies and storage on your device").
+// Without Google Analytics switched on (REACT_APP_GA_ID) the shop only uses the
+// cookies it needs, which need no consent under UK rules, so it just tells people.
+// With it switched on, it asks first: Accept or Reject, equally easy, and Google
+// Analytics only loads after Accept. "Cookie settings" in the footer reopens it.
 const CookieNotice = () => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => setOpen(!seen()), []);
+  useEffect(() => setOpen(needsAnswer()), []);
+
+  useEffect(() => {
+    const reopen = () => setOpen(true);
+    window.addEventListener(OPEN_COOKIE_SETTINGS, reopen);
+    return () => window.removeEventListener(OPEN_COOKIE_SETTINGS, reopen);
+  }, []);
 
   if (!open || pathname.startsWith('/admin')) return null;
 
@@ -89,16 +105,42 @@ const CookieNotice = () => {
     setOpen(false);
   };
 
+  const choose = (accept) => {
+    if (accept) acceptAnalytics();
+    else rejectAnalytics();
+    setOpen(false);
+  };
+
   return (
     <Card className='light-scope' aria-labelledby='cookie-notice-title'>
       <h2 id='cookie-notice-title'>Cookies</h2>
-      <p>We only use the cookies our website needs to work, like keeping you signed in and your bag saved. No tracking or adverts.</p>
-      <Actions>
-        <button type='button' onClick={dismiss}>
-          OK
-        </button>
-        <Link to='/privacy#cookies'>Cookie details</Link>
-      </Actions>
+      {analyticsEnabled() ? (
+        <>
+          <p>
+            We use cookies to keep you signed in and save your bag. With your OK, we also use Google Analytics to see how people use the
+            site. No adverts.
+          </p>
+          <Actions>
+            <button type='button' onClick={() => choose(true)}>
+              ACCEPT
+            </button>
+            <button type='button' className='outline' onClick={() => choose(false)}>
+              REJECT
+            </button>
+            <Link to='/privacy#cookies'>Details</Link>
+          </Actions>
+        </>
+      ) : (
+        <>
+          <p>We only use the cookies our website needs to work, like keeping you signed in and your bag saved. No tracking or adverts.</p>
+          <Actions>
+            <button type='button' onClick={dismiss}>
+              OK
+            </button>
+            <Link to='/privacy#cookies'>Cookie details</Link>
+          </Actions>
+        </>
+      )}
     </Card>
   );
 };

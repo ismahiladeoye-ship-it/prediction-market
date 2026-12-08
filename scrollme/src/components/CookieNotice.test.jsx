@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import CookieNotice, { COOKIE_NOTICE_KEY } from './CookieNotice';
+import * as analytics from '../utils/analytics';
 import { renderWithProviders } from '../test/renderWithProviders';
 
 describe('CookieNotice', () => {
@@ -9,6 +10,7 @@ describe('CookieNotice', () => {
     const { unmount } = renderWithProviders(<CookieNotice />);
     expect(screen.getByRole('heading', { name: 'Cookies' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cookie details' })).toHaveAttribute('href', '/privacy#cookies');
+    expect(screen.queryByRole('button', { name: 'REJECT' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(localStorage.getItem(COOKIE_NOTICE_KEY)).toBe('ok');
@@ -20,5 +22,65 @@ describe('CookieNotice', () => {
   it('is not shown on admin pages', () => {
     renderWithProviders(<CookieNotice />, { route: '/admin/orders' });
     expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+  });
+});
+
+describe('CookieNotice with Google Analytics switched on', () => {
+  const OLD = process.env.REACT_APP_GA_ID;
+
+  beforeEach(() => {
+    localStorage.clear();
+    document.head.querySelectorAll('script[src*="googletagmanager"]').forEach((s) => s.remove());
+    delete window.dataLayer;
+    process.env.REACT_APP_GA_ID = 'G-TEST1234';
+    analytics._resetForTests();
+  });
+
+  afterAll(() => {
+    if (OLD === undefined) delete process.env.REACT_APP_GA_ID;
+    else process.env.REACT_APP_GA_ID = OLD;
+  });
+
+  const gaScripts = () => document.head.querySelectorAll('script[src*="googletagmanager.com/gtag/js?id=G-TEST1234"]');
+
+  it('loads nothing from Google until Accept, then loads it once', () => {
+    renderWithProviders(<CookieNotice />);
+    expect(gaScripts()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'REJECT' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/privacy#cookies');
+    fireEvent.click(screen.getByRole('button', { name: 'ACCEPT' }));
+    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('accepted');
+    expect(gaScripts()).toHaveLength(1);
+    expect(analytics.loadAnalytics()).toBe(false);
+    expect(gaScripts()).toHaveLength(1);
+  });
+
+  it('Reject keeps Google Analytics off and is remembered', () => {
+    const { unmount } = renderWithProviders(<CookieNotice />);
+    fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
+    expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('rejected');
+    expect(analytics.loadAnalytics()).toBe(false);
+    expect(gaScripts()).toHaveLength(0);
+    unmount();
+    renderWithProviders(<CookieNotice />);
+    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+  });
+
+  it('asks again even if the old OK notice was dismissed, and Cookie settings reopens it', () => {
+    localStorage.setItem(COOKIE_NOTICE_KEY, 'ok');
+    renderWithProviders(<CookieNotice />);
+    fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
+    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    act(() => analytics.openCookieSettings());
+    expect(screen.getByRole('heading', { name: 'Cookies' })).toBeInTheDocument();
+  });
+
+  it('never loads on staff pages', () => {
+    localStorage.setItem(analytics.CONSENT_KEY, 'accepted');
+    expect(analytics.loadAnalytics('/admin/orders')).toBe(false);
+    expect(gaScripts()).toHaveLength(0);
+    expect(analytics.loadAnalytics('/products')).toBe(true);
+    expect(gaScripts()).toHaveLength(1);
   });
 });
