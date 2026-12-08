@@ -15,6 +15,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import useAuthCheck from './hooks/useAuthCheck';
 import CookieNotice from './components/CookieNotice';
+import Analytics from './components/Analytics';
 import { departments } from './utils/taxonomy';
 const LazyAllProducts = lazy(() => import('./pages/AllProducts'));
 const LazyCategoryProducts = lazy(() => import('./pages/CategoryProducts'));
@@ -109,6 +110,7 @@ function App() {
         </Routes>
       </Suspense>
       <CookieNotice />
+      <Analytics />
     </div>
   );
 }

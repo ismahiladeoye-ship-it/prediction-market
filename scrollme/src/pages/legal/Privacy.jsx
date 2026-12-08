@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import LegalPage, { BusinessIdentity, ContactUsLink } from './LegalLayout';
 import { useShopDetails } from '../../context/ShopDetails';
+import { analyticsEnabled, openCookieSettings } from '../../utils/analytics';
 
 // What the shop actually collects and why (UK GDPR). Keep this in step with the
 // code: cookies, browser storage and the services listed here are the real ones.
@@ -62,10 +63,28 @@ const Privacy = () => {
       </ul>
 
       <h2 id='cookies'>Cookies and storage on your device</h2>
-      <p>
-        We only use cookies that are needed for the website to work, so we don&apos;t ask for consent for them. We don&apos;t use
-        advertising or analytics cookies.
-      </p>
+      {analyticsEnabled() ? (
+        <>
+          <p>
+            Some cookies are needed for the website to work, so we don&apos;t ask for consent for them. We only use Google Analytics if you
+            press Accept on our cookie notice. We don&apos;t use advertising cookies.
+          </p>
+          <p>
+            <strong>Google Analytics</strong> (only with your consent): the <strong>_ga</strong> and <strong>_ga_…</strong> cookies count
+            visits and show us which pages people use, so we can improve the shop. They last up to 2 years. Google receives your IP address
+            and browser details to do this and may process them outside the UK; it does not keep IP addresses in Google Analytics.{' '}
+            <button type='button' className='link-button' onClick={openCookieSettings}>
+              Change your cookie choice
+            </button>
+            .
+          </p>
+        </>
+      ) : (
+        <p>
+          We only use cookies that are needed for the website to work, so we don&apos;t ask for consent for them. We don&apos;t use
+          advertising or analytics cookies.
+        </p>
+      )}
       <ul>
         <li>
           <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in (for 15 minutes and 7 days, renewed while you
@@ -76,7 +95,7 @@ const Privacy = () => {
         </li>
         <li>
           Your browser&apos;s local storage keeps your wishlist and basic profile (your name, email address and whether you are signed in)
-          so pages load straight away.
+          so pages load straight away, and your cookie choice.
         </li>
       </ul>
       <p>Stripe&apos;s payment page sets its own cookies, described in Stripe&apos;s privacy policy.</p>
@@ -86,6 +105,7 @@ const Privacy = () => {
       <ul>
         <li>Stripe, which processes payments.</li>
         <li>The company that hosts our website and database, and our email provider, which sends order and account emails.</li>
+        {analyticsEnabled() && <li>Google, for Google Analytics, only if you accept analytics cookies.</li>}
         <li>Delivery companies, which receive your name, address and phone number to deliver your order.</li>
         <li>
           Google: the website&apos;s fonts load from Google Fonts, so your browser connects to Google, which can see your IP address. If you

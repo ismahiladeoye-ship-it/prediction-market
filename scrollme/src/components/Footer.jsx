@@ -8,6 +8,7 @@ import { departmentLink, departments } from '../utils/taxonomy';
 import { subscribeAPI } from '../services/newsletter/newsletterService';
 import { getErrorMessage } from '../api/client';
 import { useShopDetails } from '../context/ShopDetails';
+import { analyticsEnabled, openCookieSettings } from '../utils/analytics';
 
 const scroll = keyframes`
   from { transform: translateX(0); }
@@ -198,10 +199,19 @@ const Links = styled.nav`
     gap: 8px 20px;
     list-style: none;
   }
-  a {
+  a,
+  button {
     color: var(--ink);
   }
-  a:hover {
+  button {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  a:hover,
+  button:hover {
     text-decoration: underline;
   }
 `;
@@ -337,6 +347,13 @@ const Footer = () => {
             <li>
               <Link to='/privacy'>Privacy</Link>
             </li>
+            {analyticsEnabled() && (
+              <li>
+                <button type='button' onClick={openCookieSettings}>
+                  Cookie settings
+                </button>
+              </li>
+            )}
             {shop.email && (
               <li>
                 <a href={`mailto:${shop.email}`}>{shop.email}</a>
