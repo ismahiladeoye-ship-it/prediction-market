@@ -25,7 +25,7 @@ import {
 import { getHomeContentAPI } from '../../services/site/siteService';
 import { resetHomeContentAPI, saveHomeContentAPI, uploadPhotoAPI } from '../../services/admin/adminService';
 import { getErrorMessage } from '../../api/client';
-import { categoryLink, departmentLink, departments } from '../../utils/taxonomy';
+import { categoryLink, departmentLink, departments, hasSections, sectionsFor, shopSectionLink } from '../../utils/taxonomy';
 import { FOCUS_POSITIONS, starterHero } from '../../utils/heroSlides';
 
 const MAX_SLIDES = 6;
@@ -34,7 +34,9 @@ const OTHER = 'other';
 const LINKS = [
   ...departments.flatMap((d) => [
     { value: departmentLink(d.slug), label: d.title },
-    ...d.categories.map((c) => ({ value: categoryLink(d.slug, c.slug), label: `${d.title} · ${c.title}` })),
+    ...(hasSections(d.slug)
+      ? sectionsFor(d.slug).map((s) => ({ value: shopSectionLink(d.slug, s.slug), label: `${d.title} · ${s.title}` }))
+      : d.categories.map((c) => ({ value: categoryLink(d.slug, c.slug), label: `${d.title} · ${c.title}` }))),
   ]),
   { value: '/products', label: 'All products' },
   { value: '/contact-us', label: 'Contact us (sourcing requests)' },
@@ -264,7 +266,7 @@ const AdminHome = () => {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    getHomeContentAPI()
+    getHomeContentAPI({ latest: true })
       .then((content) => setState(fromContent(content)))
       .catch((err) => setError(getErrorMessage(err)));
   }, []);

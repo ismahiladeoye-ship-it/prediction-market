@@ -14,6 +14,20 @@ const findDepartment = (slug) => DEPARTMENTS.find((d) => d.slug === slug);
 const findCategory = (department, category) => findDepartment(department)?.categories.find((c) => c.slug === category);
 const findSubcategory = (department, category, subcategory) => findCategory(department, category)?.subcategories.find((s) => s.slug === subcategory);
 
+// Men's and Women's menu sections (T-shirts, Shorts, ... Fragrance). Each one
+// gathers products from one or more categories (or single subcategories), so
+// products keep their own category and nothing moves when a section changes.
+const SECTIONS = TAXONOMY.sections.list;
+const SECTION_DEPARTMENTS = TAXONOMY.sections.departments;
+const SECTION_SLUGS = SECTIONS.map((s) => s.slug);
+const findSection = (slug) => SECTIONS.find((s) => s.slug === slug);
+// MongoDB condition for "in this section": any of its sources.
+const sectionFilter = (section) => ({
+  $or: section.sources.map((src) => (src.subcategory ? { category: src.category, subcategory: src.subcategory } : { category: src.category })),
+});
+// Does a product (department, category, subcategory) belong in a section?
+const inSection = (section, p) => section.sources.some((src) => src.category === p.category && (!src.subcategory || src.subcategory === p.subcategory));
+
 // Departments a product's category is looked up in (unisex: Men and Women).
 const departmentsFor = (department) => (department === 'unisex' ? UNISEX_DEPARTMENTS : [department]);
 
@@ -42,4 +56,10 @@ module.exports = {
   findSubcategory,
   departmentsFor,
   placementProblem,
+  SECTIONS,
+  SECTION_DEPARTMENTS,
+  SECTION_SLUGS,
+  findSection,
+  sectionFilter,
+  inSection,
 };

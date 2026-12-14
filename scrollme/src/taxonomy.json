@@ -145,7 +145,7 @@
         },
         {
           "slug": "activewear",
-          "title": "Sportswear",
+          "title": "Activewear",
           "subcategories": [
             {
               "slug": "gym-tops",
@@ -446,7 +446,7 @@
         },
         {
           "slug": "activewear",
-          "title": "Sportswear",
+          "title": "Activewear",
           "subcategories": [
             {
               "slug": "leggings",
@@ -741,5 +741,129 @@
         }
       ]
     }
-  ]
+  ],
+  "sections": {
+    "about": "Men's and Women's menus: each section gathers products from one or more categories, so products keep their category. Sections with no products stay out of the menu.",
+    "departments": [
+      "men",
+      "women"
+    ],
+    "list": [
+      {
+        "slug": "t-shirts",
+        "title": "T-shirts",
+        "sources": [
+          {
+            "category": "clothing",
+            "subcategory": "t-shirts"
+          }
+        ]
+      },
+      {
+        "slug": "shorts",
+        "title": "Shorts",
+        "sources": [
+          {
+            "category": "clothing",
+            "subcategory": "shorts"
+          },
+          {
+            "category": "activewear",
+            "subcategory": "gym-shorts"
+          }
+        ]
+      },
+      {
+        "slug": "activewear",
+        "title": "Activewear",
+        "sources": [
+          {
+            "category": "activewear"
+          }
+        ]
+      },
+      {
+        "slug": "clothing-sets",
+        "title": "Clothing sets",
+        "sources": [
+          {
+            "category": "clothing",
+            "subcategory": "tracksuits"
+          },
+          {
+            "category": "clothing",
+            "subcategory": "co-ords"
+          },
+          {
+            "category": "activewear",
+            "subcategory": "tracksuits"
+          }
+        ]
+      },
+      {
+        "slug": "hoodies",
+        "title": "Hoodies",
+        "sources": [
+          {
+            "category": "clothing",
+            "subcategory": "hoodies-sweatshirts"
+          },
+          {
+            "category": "activewear",
+            "subcategory": "hoodies"
+          }
+        ]
+      },
+      {
+        "slug": "joggers",
+        "title": "Joggers",
+        "sources": [
+          {
+            "category": "clothing",
+            "subcategory": "joggers"
+          },
+          {
+            "category": "activewear",
+            "subcategory": "joggers"
+          }
+        ]
+      },
+      {
+        "slug": "shoes",
+        "title": "Shoes",
+        "sources": [
+          {
+            "category": "shoes-boots"
+          }
+        ]
+      },
+      {
+        "slug": "jackets",
+        "title": "Jackets",
+        "sources": [
+          {
+            "category": "coats-jackets"
+          }
+        ]
+      },
+      {
+        "slug": "bags",
+        "title": "Bags",
+        "sources": [
+          {
+            "category": "bags"
+          }
+        ]
+      },
+      {
+        "slug": "fragrance",
+        "title": "Fragrance",
+        "sources": [
+          {
+            "category": "fragrance"
+          }
+        ]
+      }
+    ]
+  }
 }

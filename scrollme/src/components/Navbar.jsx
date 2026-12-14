@@ -16,7 +16,19 @@ import {
 import Logo from './Logo';
 import { selectIsAdmin } from '../store/slices/userSlice';
 import { signOut } from '../store/session';
-import { categoryLink, departmentLink, departments, findCategory, findDepartment, subcategoryLink } from '../utils/taxonomy';
+import {
+  categoryLink,
+  departmentLink,
+  departments,
+  findCategory,
+  findDepartment,
+  hasSections,
+  sectionCount,
+  sectionsFor,
+  shopSectionLink,
+  subcategoryLink,
+} from '../utils/taxonomy';
+import useCategoryCounts from '../hooks/useCategoryCounts';
 import { sectionLink, sectionsOf } from '../brandSections';
 
 const DESKTOP = '@media (min-width: 900px)';
@@ -348,6 +360,9 @@ const Navbar = () => {
   const megaPanel = useRef(null);
   const [drawerDept, setDrawerDept] = useState(departments[0].slug);
   const [drawerCategory, setDrawerCategory] = useState(null);
+  // Men and Women list their menu sections; empty ones stay hidden until stocked.
+  const counts = useCategoryCounts();
+  const visibleSections = (dept) => sectionsFor(dept).filter((s) => !counts?.length || sectionCount(counts, dept, s) > 0);
   const [search, setSearch] = useState('');
   const searchInput = useRef(null);
 
@@ -503,20 +518,28 @@ const Navbar = () => {
             </MegaAll>
           ))}
           <MegaGrid>
-            {findDepartment(megaOpen).categories.map((c) => (
-              <div key={c.slug}>
-                <h3>
-                  <Link to={categoryLink(megaOpen, c.slug)}>{c.title}</Link>
-                </h3>
-                <ul>
-                  {c.subcategories.map((sc) => (
-                    <li key={sc.slug}>
-                      <Link to={subcategoryLink(megaOpen, c.slug, sc.slug)}>{sc.title}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {hasSections(megaOpen)
+              ? visibleSections(megaOpen).map((s) => (
+                  <div key={s.slug}>
+                    <h3>
+                      <Link to={shopSectionLink(megaOpen, s.slug)}>{s.title}</Link>
+                    </h3>
+                  </div>
+                ))
+              : findDepartment(megaOpen).categories.map((c) => (
+                  <div key={c.slug}>
+                    <h3>
+                      <Link to={categoryLink(megaOpen, c.slug)}>{c.title}</Link>
+                    </h3>
+                    <ul>
+                      {c.subcategories.map((sc) => (
+                        <li key={sc.slug}>
+                          <Link to={subcategoryLink(megaOpen, c.slug, sc.slug)}>{sc.title}</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
           </MegaGrid>
         </MegaPanel>
       )}
@@ -583,13 +606,19 @@ const Navbar = () => {
                   </Link>
                 </li>
               ))}
-              {findDepartment(drawerDept).categories.map((c) => (
-                <li key={c.slug}>
-                  <button type='button' onClick={() => setDrawerCategory(c.slug)}>
-                    {c.title} <HiChevronRight size={20} aria-hidden='true' />
-                  </button>
-                </li>
-              ))}
+              {hasSections(drawerDept)
+                ? visibleSections(drawerDept).map((s) => (
+                    <li key={s.slug}>
+                      <Link to={shopSectionLink(drawerDept, s.slug)}>{s.title}</Link>
+                    </li>
+                  ))
+                : findDepartment(drawerDept).categories.map((c) => (
+                    <li key={c.slug}>
+                      <button type='button' onClick={() => setDrawerCategory(c.slug)}>
+                        {c.title} <HiChevronRight size={20} aria-hidden='true' />
+                      </button>
+                    </li>
+                  ))}
             </CategoryList>
           )}
           {!drawerCategory && (

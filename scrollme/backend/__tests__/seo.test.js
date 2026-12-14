@@ -50,10 +50,24 @@ describe('Google feed builder (no database)', () => {
     expect(xml).toContain('<g:price>0.00 GBP</g:price>');
   });
 
-  it('sitemap lists shop pages, sections and products', () => {
-    const xml = buildSitemap([{ _id: 'p9', category: 'gaming', updatedAt: new Date('2026-12-01') }], 'https://getitsourced.com');
+  it('sitemap lists shop pages, menu sections that have products, and products', () => {
+    const xml = buildSitemap(
+      [
+        { _id: 'p9', department: 'electronics', category: 'gaming', subcategory: 'consoles', updatedAt: new Date('2026-12-01') },
+        { _id: 'p8', department: 'women', category: 'activewear', subcategory: 'joggers' },
+        { _id: 'p7', department: 'unisex', category: 'shoes-boots', subcategory: 'trainers' },
+      ],
+      'https://getitsourced.com'
+    );
     expect(xml).toContain('<loc>https://getitsourced.com/</loc>');
-    expect(xml).toContain('<loc>https://getitsourced.com/men/clothing</loc>');
+    expect(xml).toContain('<loc>https://getitsourced.com/women/joggers</loc>');
+    expect(xml).toContain('<loc>https://getitsourced.com/women/activewear</loc>');
+    expect(xml).toContain('<loc>https://getitsourced.com/men/shoes</loc>');
+    expect(xml).toContain('<loc>https://getitsourced.com/women/shoes</loc>');
+    expect(xml).not.toContain('/men/joggers<');
+    expect(xml).not.toContain('/women/jackets<');
+    expect(xml).not.toContain('/men/clothing<');
+    expect(xml).toContain('<loc>https://getitsourced.com/electronics/gaming/consoles</loc>');
     expect(xml).toContain('<url><loc>https://getitsourced.com/gaming/p9</loc><lastmod>2026-12-01</lastmod></url>');
   });
 });

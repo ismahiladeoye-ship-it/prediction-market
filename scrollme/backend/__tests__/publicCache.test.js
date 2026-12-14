@@ -2,7 +2,7 @@ const request = require('supertest');
 const { useTestApp, createProduct, signedInAgent } = require('./helpers/setup');
 
 const ctx = useTestApp();
-const SHARED = /public, max-age=0, s-maxage=60, stale-while-revalidate=300/;
+const SHARED = /^public, max-age=60, s-maxage=300, stale-while-revalidate=300$/;
 
 describe('CDN caching of public catalogue answers', () => {
   it('lets the CDN share product lists, product pages, Specials and shop details briefly', async () => {

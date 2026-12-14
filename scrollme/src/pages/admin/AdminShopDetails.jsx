@@ -65,7 +65,7 @@ const AdminShopDetails = () => {
     setSaving(true);
     try {
       await saveShopDetailsAPI(values);
-      await shop.reload();
+      await shop.reload({ latest: true });
       setForm(null);
       toast({ title: 'Shop details saved', status: 'success', duration: 4000 });
     } catch (err) {

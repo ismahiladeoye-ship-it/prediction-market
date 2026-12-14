@@ -71,3 +71,35 @@ export const countIn = (counts, { department, category, subcategory }) =>
         (!subcategory || r.subcategory === subcategory)
     )
     .reduce((n, r) => n + r.count, 0);
+
+// Men's and Women's menu sections (T-shirts, Shorts, ... Fragrance). Each one
+// gathers one or more categories or single subcategories (taxonomy.json
+// "sections"), so products keep their own category.
+export const shopSections = taxonomy.sections.list;
+export const hasSections = (department) => taxonomy.sections.departments.includes(department);
+export const sectionsFor = (department) => (hasSections(department) ? shopSections : []);
+export const findShopSection = (department, slug) => sectionsFor(department).find((s) => s.slug === slug) || null;
+export const shopSectionLink = (department, slug) => `/${department}/${slug}`;
+
+// How many products a section has in a department (from the /product/categories counts).
+export const sectionCount = (counts, department, section) =>
+  section.sources.reduce((n, src) => n + countIn(counts, { department, category: src.category, subcategory: src.subcategory }), 0);
+
+// The kinds of product in a section, for its Type filter: one per subcategory
+// with products ({ value: 'category/subcategory', label }). Names that appear
+// twice (Joggers in Clothing and in Activewear) get their category added.
+export const sectionTypes = (counts, department, section) => {
+  const types = [];
+  for (const src of section.sources) {
+    const subs = src.subcategory ? [src.subcategory] : subcategoriesOf(department, src.category).map((s) => s.slug);
+    for (const sub of subs) {
+      const value = `${src.category}/${sub}`;
+      if (types.some((t) => t.value === value)) continue;
+      if (counts && countIn(counts, { department, category: src.category, subcategory: sub }) === 0) continue;
+      types.push({ value, category: src.category, subcategory: sub, label: subcategoryTitle(department, src.category, sub) });
+    }
+  }
+  return types.map((t) =>
+    types.filter((o) => o.label === t.label).length > 1 ? { ...t, label: `${t.label} · ${categoryTitle(department, t.category)}` } : t
+  );
+};
