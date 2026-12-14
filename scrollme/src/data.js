@@ -70,7 +70,8 @@ export const storeConfig = {
     { department: 'men', category: 'clothing', img: pexels(31961168, 900) },
     { department: 'women', category: 'clothing', img: pexels(2249249, 900) },
     { department: 'men', category: 'shoes-boots', img: pexels(19577865, 900) },
-    { department: 'women', category: 'shoes-boots', img: pexels(7193634, 900) },
+    // The owner's photo (Chanel rain boots), used with permission.
+    { department: 'women', category: 'shoes-boots', img: '/images/home/women-shoes-owner.webp' },
     {
       department: 'men',
       category: 'bags',
