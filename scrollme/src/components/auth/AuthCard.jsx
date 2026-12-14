@@ -7,10 +7,8 @@ const Container = styled.div`
   min-height: 100vh;
   padding: 24px 16px;
   box-sizing: border-box;
-  background:
-    linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)),
-    url('https://images.pexels.com/photos/6984650/pexels-photo-6984650.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940') center;
-  background-size: cover;
+  /* Plain black: the owner asked for no stock photos. */
+  background: var(--paper);
   display: flex;
   align-items: center;
   justify-content: center;
