@@ -1,5 +1,3 @@
-const pexels = (id, w = 1600) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
-
 // Everything a shop owner is likely to edit, in one place.
 export const storeConfig = {
   name: 'Get It Sourced',
@@ -13,10 +11,9 @@ export const storeConfig = {
   ],
   // Show the hero photos in black and white. Off: the owner chose colour (Nov 2026).
   heroMono: false,
-  // Home page hero. The footwear, caps, cold-weather and denim slides are the owner's photos,
-  // used with permission (public/hero; the receipt in the caps photo is blurred). The others are
-  // Pexels licence (free for commercial use), product only. The caps slide is about
-  // sourcing anything, so it opens the "Source an item" form.
+  // Home page hero. Every slide is the owner's own photo, used with permission (public/hero;
+  // the receipt in the caps photo is blurred); the owner asked for no stock photos (Dec 2026).
+  // The caps slide is about sourcing anything, so it opens the "Source an item" form.
   heroSlides: [
     {
       id: 'footwear',
@@ -54,31 +51,19 @@ export const storeConfig = {
       img: '/hero/denim-owner.webp',
       position: 'center 45%',
     },
-    {
-      id: 'all',
-      title: 'Shop every drop',
-      subtitle: 'Thousands of pieces in one place',
-      cta: 'Shop all',
-      link: '/products',
-      img: pexels(581339),
-      position: 'center',
-    },
   ],
   // Home page "Shop by category": one card per entry, in display order. Cards with
   // no products are hidden. Departments and categories: src/taxonomy.json.
+  // img: the owner's own photo only (no stock photos); a card without one is a
+  // plain black square with its name.
   homeSections: [
-    { department: 'men', category: 'clothing', img: pexels(31961168, 900) },
-    { department: 'women', category: 'clothing', img: pexels(2249249, 900) },
-    { department: 'men', category: 'shoes-boots', img: pexels(19577865, 900) },
+    { department: 'men', category: 'clothing' },
+    { department: 'women', category: 'clothing' },
+    { department: 'men', category: 'shoes-boots' },
     // The owner's photo (Chanel rain boots), used with permission.
     { department: 'women', category: 'shoes-boots', img: '/images/home/women-shoes-owner.webp' },
-    {
-      department: 'men',
-      category: 'bags',
-      // Pexels 16359299, with the maker's name removed from the patch.
-      img: '/images/home/accessories-backpack.jpg',
-    },
-    { department: 'women', category: 'fragrance', img: pexels(34036480, 900) },
+    { department: 'men', category: 'bags' },
+    { department: 'women', category: 'fragrance' },
   ],
   location: 'United Kingdom',
   contactEmail: '',

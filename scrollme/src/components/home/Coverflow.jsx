@@ -165,7 +165,9 @@ const Coverflow = ({ items, label }) => {
               visibility: far ? 'hidden' : 'visible',
             }}
           >
-            <img src={item.img} alt='' loading='lazy' style={item.position ? { objectPosition: item.position } : undefined} />
+            {item.img && (
+              <img src={item.img} alt='' loading='lazy' style={item.position ? { objectPosition: item.position } : undefined} />
+            )}
             <Footer>
               <Title>{item.title}</Title>
               <Pill aria-hidden='true'>SHOP</Pill>
