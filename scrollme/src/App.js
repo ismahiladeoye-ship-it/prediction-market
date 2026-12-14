@@ -16,11 +16,12 @@ import VerifyEmail from './pages/VerifyEmail';
 import useAuthCheck from './hooks/useAuthCheck';
 import CookieNotice from './components/CookieNotice';
 import Analytics from './components/Analytics';
-import { departments } from './utils/taxonomy';
+import { departments, sectionsFor } from './utils/taxonomy';
 const LazyAllProducts = lazy(() => import('./pages/AllProducts'));
 const LazyCategoryProducts = lazy(() => import('./pages/CategoryProducts'));
 const LazyDepartmentProducts = lazy(() => import('./pages/DepartmentProducts'));
 const LazyBrandSection = lazy(() => import('./pages/BrandSection'));
+const LazyShopSection = lazy(() => import('./pages/ShopSection'));
 const LazyAbout = lazy(() => import('./pages/About'));
 const LazyCheckout = lazy(() => import('./pages/Checkout'));
 const LazyMockPayment = lazy(() => import('./pages/MockPayment'));
@@ -84,6 +85,10 @@ function App() {
               <Route index element={<LazyDepartmentProducts department={d.slug} />} />
               {sectionsOf(d.slug).map((sec) => (
                 <Route key={sec.slug} path={sec.slug} element={<LazyBrandSection department={d.slug} slug={sec.slug} />} />
+              ))}
+              {/* Men's and Women's menu sections (T-shirts, Shorts, ...). */}
+              {sectionsFor(d.slug).map((sec) => (
+                <Route key={sec.slug} path={sec.slug} element={<LazyShopSection department={d.slug} slug={sec.slug} />} />
               ))}
               <Route path=':category' element={<LazyDepartmentProducts department={d.slug} />} />
               <Route path=':category/:subcategory' element={<LazyDepartmentProducts department={d.slug} />} />

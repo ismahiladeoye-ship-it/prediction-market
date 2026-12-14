@@ -19,7 +19,7 @@ const sendXml = (res, xml) => {
 const siteUrl = () => new URL(getConfig().APP_URL).origin;
 
 const sitemap = asyncHandler(async (req, res) => {
-  const products = await Product.find({ isActive: true }).select('_id category updatedAt').sort({ createdAt: -1 }).lean();
+  const products = await Product.find({ isActive: true }).select('_id department category subcategory updatedAt').sort({ createdAt: -1 }).lean();
   sendXml(res, buildSitemap(products, siteUrl()));
 });
 

@@ -123,10 +123,14 @@ const FilterSelect = ({ label, value, onChange, allLabel, options }) => (
 // Catalogue grid. All filters live in the URL so results can be shared,
 // bookmarked and restored with the Back button. The department, category and
 // subcategory props fix those filters (the /men/... and /women/... pages).
+// A menu section (section + types, e.g. Women's Joggers) shows a Type filter
+// (?type=category/subcategory) instead of Category and Subcategory.
 const ProductGallery = ({
   department: fixedDepartment,
   category: fixedCategory,
   subcategory: fixedSubcategory,
+  section,
+  types = [],
   title,
   breadcrumbs = [],
   links = [],
@@ -143,8 +147,9 @@ const ProductGallery = ({
   const page = Math.max(parseInt(searchParams.get('page'), 10) || 1, 1);
   const q = searchParams.get('q') || '';
   const department = fixedDepartment || searchParams.get('department') || '';
-  const category = fixedCategory || searchParams.get('category') || '';
-  const subcategory = fixedSubcategory || searchParams.get('subcategory') || '';
+  const type = section ? types.find((t) => t.value === searchParams.get('type')) : null;
+  const category = section ? type?.category || '' : fixedCategory || searchParams.get('category') || '';
+  const subcategory = section ? type?.subcategory || '' : fixedSubcategory || searchParams.get('subcategory') || '';
   const sort = searchParams.get('sort') || 'newest';
   // Brand sections fix a list of brands; ?brand= picks one of them.
   const brandList = brands?.length ? brands.join(',') : '';
@@ -174,6 +179,7 @@ const ProductGallery = ({
         limit: PAGE_SIZE,
         q,
         department,
+        section,
         category,
         subcategory,
         brands: brandList,
@@ -187,7 +193,7 @@ const ProductGallery = ({
     } finally {
       setLoading(false);
     }
-  }, [page, q, department, category, subcategory, brandList, brand, sort, inStock, notFound]);
+  }, [page, q, department, section, category, subcategory, brandList, brand, sort, inStock, notFound]);
 
   useEffect(() => {
     fetchProducts();
@@ -204,7 +210,13 @@ const ProductGallery = ({
 
   const heading = title || (q ? `Results for “${q}”` : category ? categoryTitle(department, category) : 'All products');
   const hasFilters = Boolean(
-    q || (!fixedDepartment && department) || (!fixedCategory && category) || (!fixedSubcategory && subcategory) || brand || inStock
+    q ||
+      (!fixedDepartment && department) ||
+      (!section && !fixedCategory && category) ||
+      (!section && !fixedSubcategory && subcategory) ||
+      type ||
+      brand ||
+      inStock
   );
 
   return (
@@ -251,7 +263,16 @@ const ProductGallery = ({
               options={brands.map((b) => [b, b])}
             />
           )}
-          {!fixedCategory && (
+          {section && types.length > 1 && (
+            <FilterSelect
+              label='Type'
+              allLabel={`All ${(title || '').toLowerCase()}`}
+              value={type?.value || ''}
+              onChange={(v) => updateParams({ type: v })}
+              options={types.map((t) => [t.value, t.label])}
+            />
+          )}
+          {!section && !fixedCategory && (
             <FilterSelect
               label='Category'
               allLabel='All categories'
@@ -260,7 +281,7 @@ const ProductGallery = ({
               options={categoryOptions}
             />
           )}
-          {!fixedSubcategory && category && subcategoryOptions.length > 0 && (
+          {!section && !fixedSubcategory && category && subcategoryOptions.length > 0 && (
             <FilterSelect
               label='Subcategory'
               allLabel={`All ${categoryTitle(department, category).toLowerCase()}`}

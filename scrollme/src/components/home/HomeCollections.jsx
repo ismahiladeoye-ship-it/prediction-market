@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import Coverflow from './Coverflow';
 import SectionHeading from './SectionHeading';
-import { listCategoriesAPI } from '../../services/products/productService';
+import useCategoryCounts from '../../hooks/useCategoryCounts';
 import { storeConfig } from '../../data';
 import { categoryLink, countIn, departmentCategoryTitle } from '../../utils/taxonomy';
 
@@ -9,13 +8,7 @@ import { categoryLink, countIn, departmentCategoryTitle } from '../../utils/taxo
 // e.g. Men's Clothing. Empty sections are hidden once the live counts arrive.
 // Shoppers never see the counts themselves.
 const HomeCollections = () => {
-  const [counts, setCounts] = useState(null);
-
-  useEffect(() => {
-    listCategoriesAPI()
-      .then(setCounts)
-      .catch(() => {});
-  }, []);
+  const counts = useCategoryCounts();
 
   const items = storeConfig.homeSections
     .map(({ department, category, img }) => ({
@@ -25,7 +18,7 @@ const HomeCollections = () => {
       img,
       title: departmentCategoryTitle(department, category),
       link: categoryLink(department, category),
-      count: counts ? countIn(counts, { department, category }) : undefined,
+      count: counts?.length ? countIn(counts, { department, category }) : undefined,
     }))
     .filter((item) => item.count !== 0);
 

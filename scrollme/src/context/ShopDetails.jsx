@@ -24,9 +24,10 @@ const ShopDetailsContext = createContext({ ...STARTER, reload: () => {} });
 
 export const ShopDetailsProvider = ({ children }) => {
   const [details, setDetails] = useState(STARTER);
+  // reload({ latest: true }) after a save skips the cached copy.
   const reload = useCallback(
-    () =>
-      getShopDetailsAPI()
+    (opts) =>
+      getShopDetailsAPI(opts)
         .then((d) => setDetails({ ...STARTER, ...d, socials: { ...STARTER.socials, ...d.socials }, loaded: true }))
         .catch(() => setDetails((s) => ({ ...s, loaded: true }))),
     []

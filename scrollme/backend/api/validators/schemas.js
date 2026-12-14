@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { z } = require('zod');
-const { DEPARTMENT_SLUGS, PRODUCT_DEPARTMENTS, placementProblem } = require('../config/taxonomy');
+const { DEPARTMENT_SLUGS, PRODUCT_DEPARTMENTS, SECTION_SLUGS, placementProblem } = require('../config/taxonomy');
 
 // A missing value reads "Required" rather than zod 4's type error (applies to every schema).
 z.config({ customError: (issue) => (issue.code === 'invalid_type' && issue.input === undefined ? 'Required' : undefined) });
@@ -70,6 +70,8 @@ const productListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(12),
   q: z.string().trim().max(100).optional(),
   department: z.enum(DEPARTMENT_SLUGS, { message: 'Unknown department' }).optional(),
+  // A Men's or Women's menu section (T-shirts, Shorts, ...): see config/taxonomy.js.
+  section: z.enum(SECTION_SLUGS, { message: 'Unknown section' }).optional(),
   category: z
     .string()
     .trim()

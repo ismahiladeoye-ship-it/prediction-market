@@ -1,7 +1,7 @@
 // Files for Google: the sitemap (every page shoppers can open, so Google Search
 // finds them) and the Google Merchant Center product feed (free listings in
 // the Shopping tab). Both are built from the live catalogue on request.
-const { DEPARTMENTS } = require('../config/taxonomy');
+const { DEPARTMENTS, SECTIONS, SECTION_DEPARTMENTS, inSection } = require('../config/taxonomy');
 
 // Drops control codes XML cannot carry at all (keeps tab and newlines).
 const xmlSafe = (text) => [...text].filter((ch) => ch.charCodeAt(0) >= 32 || ch === '\t' || ch === '\n' || ch === '\r').join('');
@@ -21,10 +21,17 @@ const productPath = (p) => `/${p.category || 'product'}/${p._id}`;
 
 const STATIC_PAGES = ['/', '/products', '/about', '/contact-us', '/delivery', '/returns', '/terms', '/privacy'];
 
-const sectionPaths = () => {
+// Men and Women: their menu sections that have products (as in the menu).
+// Electronics: every category and subcategory page.
+const sectionPaths = (products) => {
   const paths = [];
   for (const d of DEPARTMENTS) {
     paths.push(`/${d.slug}`);
+    if (SECTION_DEPARTMENTS.includes(d.slug)) {
+      const mine = products.filter((p) => p.department === d.slug || p.department === 'unisex');
+      for (const s of SECTIONS) if (mine.some((p) => inSection(s, p))) paths.push(`/${d.slug}/${s.slug}`);
+      continue;
+    }
     for (const c of d.categories) {
       paths.push(`/${d.slug}/${c.slug}`);
       for (const s of c.subcategories || []) paths.push(`/${d.slug}/${c.slug}/${s.slug}`);
@@ -33,11 +40,15 @@ const sectionPaths = () => {
   return paths;
 };
 
-// products: active products with _id, category and updatedAt.
+// products: active products with _id, department, category, subcategory and updatedAt.
 const buildSitemap = (products, siteUrl) => {
   const base = siteUrl.replace(/\/+$/, '');
   const url = (path, lastmod) => `  <url><loc>${esc(base + path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
-  const lines = [...STATIC_PAGES.map((p) => url(p)), ...sectionPaths().map((p) => url(p)), ...products.map((p) => url(productPath(p), day(p.updatedAt)))];
+  const lines = [
+    ...STATIC_PAGES.map((p) => url(p)),
+    ...sectionPaths(products).map((p) => url(p)),
+    ...products.map((p) => url(productPath(p), day(p.updatedAt))),
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</urlset>\n`;
 };
 

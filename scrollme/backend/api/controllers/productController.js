@@ -1,6 +1,6 @@
 const Product = require('../models/productModel');
 const Order = require('../models/orderModel');
-const { UNISEX_DEPARTMENTS } = require('../config/taxonomy');
+const { UNISEX_DEPARTMENTS, findSection, sectionFilter } = require('../config/taxonomy');
 const { notFound } = require('../utils/httpError');
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -27,6 +27,8 @@ const buildFilter = (query, { includeInactive = false } = {}) => {
   const filter = includeInactive ? {} : { isActive: true };
   // Unisex products are listed under Men and Women.
   if (query.department) filter.department = UNISEX_DEPARTMENTS.includes(query.department) ? { $in: [query.department, 'unisex'] } : query.department;
+  // A menu section gathers several categories; category/subcategory narrow it further.
+  if (query.section) Object.assign(filter, sectionFilter(findSection(query.section)));
   if (query.category) filter.category = query.category;
   if (query.subcategory) filter.subcategory = query.subcategory;
   if (query.brand) filter.brand = new RegExp(`^${escapeRegex(query.brand)}$`, 'i');

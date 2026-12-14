@@ -178,6 +178,20 @@ describe('men and women', () => {
     expect((await request(ctx.app).get('/api/product/list?department=kids')).status).toBe(400);
   });
 
+  it('lists a menu section from all of its categories', async () => {
+    await createProduct({ name: 'Gym Jogger', department: 'women', category: 'activewear', subcategory: 'joggers' });
+    await createProduct({ name: 'Fleece Jogger', department: 'men', category: 'clothing', subcategory: 'joggers' });
+    await createProduct({ name: 'Wide Jean', department: 'women', category: 'clothing', subcategory: 'jeans' });
+    const names = async (query) => (await request(ctx.app).get(`/api/product/list?sort=name&${query}`)).body.products.map((p) => p.name);
+    expect(await names('department=women&section=joggers')).toEqual(['Gym Jogger']);
+    expect(await names('department=men&section=joggers')).toEqual(['Fleece Jogger']);
+    expect(await names('department=men&section=t-shirts')).toEqual(['Logo Tee']);
+    expect(await names('department=women&section=shoes')).toEqual(['Heeled Boot']);
+    expect(await names('department=women&section=shoes&category=shoes-boots&subcategory=ankle-boots')).toEqual(['Heeled Boot']);
+    expect(await names('department=women&section=joggers&q=jean')).toEqual([]);
+    expect((await request(ctx.app).get('/api/product/list?section=jeans')).status).toBe(400);
+  });
+
   it('counts unisex products under their own department', async () => {
     const res = await request(ctx.app).get('/api/product/categories');
     expect(res.body.counts).toEqual(expect.arrayContaining([{ department: 'unisex', category: 'clothing', subcategory: 't-shirts', count: 1 }]));
@@ -190,6 +204,21 @@ describe('taxonomy', () => {
 
   it('is the same for the API and the storefront menus', () => {
     expect(storefront).toEqual(backend);
+  });
+
+  it('has menu sections whose sources are real Men or Women categories', () => {
+    const { SECTIONS, SECTION_DEPARTMENTS, findCategory, findSubcategory } = require('../api/config/taxonomy');
+    expect(SECTION_DEPARTMENTS).toEqual(['men', 'women']);
+    expect(SECTIONS.length).toBeLessThanOrEqual(12);
+    expect(new Set(SECTIONS.map((s) => s.slug)).size).toBe(SECTIONS.length);
+    for (const s of SECTIONS) {
+      expect(s.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(s.sources.length).toBeGreaterThan(0);
+      for (const src of s.sources) {
+        const found = SECTION_DEPARTMENTS.some((d) => (src.subcategory ? findSubcategory(d, src.category, src.subcategory) : findCategory(d, src.category)));
+        expect([s.slug, src, found]).toEqual([s.slug, src, true]);
+      }
+    }
   });
 
   it('has Men, Women and Electronics with at most ten categories and ten subcategories each', () => {
