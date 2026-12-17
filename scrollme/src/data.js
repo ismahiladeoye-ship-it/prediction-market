@@ -63,7 +63,7 @@ export const storeConfig = {
     { department: 'men', category: 'shoes-boots' },
     // Chanel rain boots.
     { department: 'women', category: 'shoes-boots', img: '/images/home/women-shoes-owner.webp' },
-    { department: 'men', category: 'bags', img: '/images/home/men-bags-owner.webp' },
+    { department: 'men', category: 'bags', img: '/images/home/men-bags-owner-2.webp' },
     { department: 'women', category: 'fragrance' },
   ],
   location: 'United Kingdom',
