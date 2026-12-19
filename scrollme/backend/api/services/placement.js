@@ -51,8 +51,6 @@ const CATEGORY_ALIASES = {
   phones: 'phones-tablets',
   mobiles: 'phones-tablets',
   wearables: 'wearables',
-  computers: 'computing',
-  computing: 'computing',
 };
 
 // Each everyday word can mean a different subcategory in each department.

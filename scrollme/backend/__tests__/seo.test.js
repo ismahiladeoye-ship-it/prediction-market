@@ -77,7 +77,7 @@ describe('Google files served by the shop', () => {
 
   beforeEach(async () => {
     await createProduct({ name: 'Photo Tee', subcategory: 't-shirts', price: 40, images: ['https://getitsourced.com/product-photos/t.webp'], sizes: ['M'] });
-    await createProduct({ name: 'Drawing Tee', subcategory: 't-shirts', price: 40 });
+    await createProduct({ name: 'Drawing Tee', subcategory: 't-shirts', price: 40, imageUrl: '' });
     await createProduct({
       name: 'Hidden Tee',
       subcategory: 't-shirts',
