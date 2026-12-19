@@ -694,50 +694,6 @@
               "title": "Gaming accessories"
             }
           ]
-        },
-        {
-          "slug": "computing",
-          "title": "Laptops & Computing",
-          "subcategories": [
-            {
-              "slug": "laptops",
-              "title": "Laptops"
-            },
-            {
-              "slug": "monitors",
-              "title": "Monitors"
-            },
-            {
-              "slug": "keyboards-mice",
-              "title": "Keyboards & mice"
-            },
-            {
-              "slug": "storage",
-              "title": "Storage & memory"
-            }
-          ]
-        },
-        {
-          "slug": "cameras",
-          "title": "Cameras",
-          "subcategories": [
-            {
-              "slug": "cameras",
-              "title": "Cameras"
-            },
-            {
-              "slug": "action-cameras",
-              "title": "Action cameras"
-            },
-            {
-              "slug": "instant-cameras",
-              "title": "Instant cameras"
-            },
-            {
-              "slug": "camera-accessories",
-              "title": "Camera accessories"
-            }
-          ]
         }
       ]
     }
