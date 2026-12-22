@@ -22,6 +22,7 @@ const LazyCategoryProducts = lazy(() => import('./pages/CategoryProducts'));
 const LazyDepartmentProducts = lazy(() => import('./pages/DepartmentProducts'));
 const LazyBrandSection = lazy(() => import('./pages/BrandSection'));
 const LazyShopSection = lazy(() => import('./pages/ShopSection'));
+const LazyPremium = lazy(() => import('./pages/Premium'));
 const LazyAbout = lazy(() => import('./pages/About'));
 const LazyCheckout = lazy(() => import('./pages/Checkout'));
 const LazyMockPayment = lazy(() => import('./pages/MockPayment'));
@@ -80,6 +81,7 @@ function App() {
             <Route path='security' element={<LazyAdminSecurity />} />
           </Route>
           <Route path='/products' element={<LazyAllProducts />} />
+          <Route path='/premium' element={<LazyPremium />} />
           {departments.map((d) => (
             <Route key={d.slug} path={`/${d.slug}`}>
               <Route index element={<LazyDepartmentProducts department={d.slug} />} />

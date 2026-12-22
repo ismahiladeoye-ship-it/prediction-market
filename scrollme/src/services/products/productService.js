@@ -2,7 +2,7 @@ import client from '../../api/client';
 import { PRODUCT_ENDPOINTS } from '../../api/endPoints';
 
 // List products. `params` may contain page, limit, q, department, category,
-// subcategory, brand, minPrice, maxPrice, inStock and sort; the second form (page, limit) is kept
+// subcategory, brand, tag, minPrice, maxPrice, inStock and sort; the second form (page, limit) is kept
 // for the original callers.
 export const listProductsAPI = async (params = 1, limit = 40) => {
   const query = typeof params === 'object' ? params : { page: params, limit };

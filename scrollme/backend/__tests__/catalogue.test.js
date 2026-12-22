@@ -70,6 +70,16 @@ describe('product catalogue', () => {
     }
   });
 
+  it('lists products with an owner tag (the Premium page), in any letter case', async () => {
+    await createProduct({ name: 'Goyard Backpack', price: 0, priceOnRequest: true, tags: ['Premium'] });
+    await createProduct({ name: 'Timberland Premium Boots', price: 125, tags: ['special'] });
+    const res = await request(ctx.app).get('/api/product/list?tag=premium');
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.name)).toEqual(['Goyard Backpack']);
+    expect(res.body.products[0].priceOnRequest).toBe(true);
+    expect((await request(ctx.app).get('/api/product/list?tag=pre.*')).status).toBe(400);
+  });
+
   it('sorts by price and rating', async () => {
     const asc = await request(ctx.app).get('/api/product/list?sort=price_asc');
     expect(asc.body.products.map((p) => p.price)).toEqual([15, 35, 60]);

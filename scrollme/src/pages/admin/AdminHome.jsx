@@ -39,6 +39,7 @@ const LINKS = [
       : d.categories.map((c) => ({ value: categoryLink(d.slug, c.slug), label: `${d.title} · ${c.title}` }))),
   ]),
   { value: '/products', label: 'All products' },
+  { value: '/premium', label: 'Premium' },
   { value: '/contact-us', label: 'Contact us (sourcing requests)' },
 ];
 
