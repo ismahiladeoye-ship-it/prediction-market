@@ -85,6 +85,16 @@ describe('home page highlights', () => {
     expect(res.body.specials.map((p) => p.name)).toEqual(['Big Saving']);
   });
 
+  it('only shows products with a photo, counting photos the shop adds by name', async () => {
+    await createProduct({ name: 'Drawing Only Deal', brand: 'Puma', subcategory: 'kind-a', price: 10, retailPrice: 100, imageUrl: '', images: [] });
+    await createProduct({ name: 'Drawing Only New', brand: 'Vans', subcategory: 'kind-b', price: 10, imageUrl: '', createdAt: new Date('2026-12-01') });
+    await createProduct({ name: 'Uploaded Photo Deal', brand: 'Lacoste', subcategory: 'kind-c', price: 20, retailPrice: 60, imageUrl: '', images: ['https://example.com/a.webp'] });
+    await createProduct({ name: 'Apple iPhone 17 256GB – Black', brand: 'Apple', subcategory: 'mobile-phones', price: 650, imageUrl: '' });
+    const res = await request(ctx.app).get('/api/product/highlights');
+    expect(res.body.specials.map((p) => p.name)).toEqual(['Uploaded Photo Deal']);
+    expect(res.body.trending.map((p) => p.name)).toEqual(['Apple iPhone 17 256GB – Black']);
+  });
+
   it('shows at most 7 in each row', async () => {
     for (let i = 0; i < 9; i += 1) await createProduct({ name: `Item ${i}`, brand: `Brand ${i}`, subcategory: `kind-${i}`, price: 10, retailPrice: 20 + i });
     const res = await request(ctx.app).get('/api/product/highlights');

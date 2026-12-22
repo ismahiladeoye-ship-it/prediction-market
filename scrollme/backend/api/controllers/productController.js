@@ -160,8 +160,17 @@ const brandOnce = (list, brands = new Set()) => list.filter((p) => !brands.has(p
 // the Specials row; the biggest savings fill the rest.
 const SPECIAL_TAG = /^specials?$/i;
 
+// Both rows show only products with a real photo: one uploaded in Admin, or one
+// the shop adds by product name (src/shopPhotos.json and src/modelPhotos.json).
+// Products that would only show a drawing are left out.
+const NAMED_PHOTOS = [
+  ...Object.keys(require('../../../src/shopPhotos.json')),
+  ...Object.keys(require('../../../src/modelPhotos.json')),
+];
+const WITH_PHOTO = { $or: [{ 'images.0': { $exists: true } }, { imageUrl: { $nin: ['', null] } }, { name: { $in: NAMED_PHOTOS } }] };
+
 exports.highlights = async (req, res) => {
-  const forSale = { isActive: true, stock: { $gt: 0 } };
+  const forSale = { isActive: true, stock: { $gt: 0 }, ...WITH_PHOTO };
   const pinned = await Product.find({ ...forSale, tags: SPECIAL_TAG })
     .sort({ updatedAt: -1, _id: 1 })
     .limit(HIGHLIGHTS)
