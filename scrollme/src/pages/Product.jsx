@@ -296,7 +296,10 @@ const Product = () => {
           </ProductRating>
           <Desc>{product?.description}</Desc>
           {onRequest ? (
-            <Price>Price on request</Price>
+            <PriceBlock>
+              <Price aria-label='Price: contact us'>?</Price>
+              <RetailLine>Contact us for the price and to order this item.</RetailLine>
+            </PriceBlock>
           ) : saving ? (
             <PriceBlock>
               <RetailLine>
@@ -371,7 +374,7 @@ const Product = () => {
             {onRequest ? (
               <ActionButtons>
                 <Button $primary onClick={requestPrice} disabled={outOfStock}>
-                  {outOfStock ? 'OUT OF STOCK' : 'REQUEST A PRICE'}
+                  {outOfStock ? 'OUT OF STOCK' : 'CONTACT US'}
                 </Button>
               </ActionButtons>
             ) : (

@@ -140,7 +140,7 @@ const ProductTile = ({ product }) => {
       {product.brand && <Brand>{product.brand}</Brand>}
       <Name to={href}>{product.name}</Name>
       <Price>
-        {onRequest ? 'Price on request' : formatPrice(product.price)}
+        {onRequest ? <span aria-label='Price: contact us'>?</span> : formatPrice(product.price)}
         {saving && (
           <>
             {' '}

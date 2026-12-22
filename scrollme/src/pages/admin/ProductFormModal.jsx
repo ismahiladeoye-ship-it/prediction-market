@@ -320,7 +320,7 @@ const ProductFormModal = ({ isOpen, onClose, product, onSaved }) => {
               Visible in the store
             </Checkbox>
             <Checkbox colorScheme='brand' isChecked={form.priceOnRequest} onChange={set('priceOnRequest')}>
-              Price on request (no price shown; shoppers ask you for one)
+              Price on request (shoppers see ? and a Contact us button instead of paying)
             </Checkbox>
           </SimpleGrid>
         </ModalBody>

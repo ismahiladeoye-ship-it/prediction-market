@@ -47,6 +47,8 @@ const buildFilter = (query, { includeInactive = false } = {}) => {
     if (query.maxPrice !== undefined) filter.price.$lte = query.maxPrice;
   }
   if (query.inStock === 'true') filter.stock = { $gt: 0 };
+  // Tags are typed by the owner in uploads, so match them in any letter case.
+  if (query.tag) filter.tags = new RegExp(`^${escapeRegex(query.tag)}$`, 'i');
   if (query.q) {
     const words = query.q.split(/\s+/).filter(Boolean).slice(0, 6);
     // Every word must match one of the searchable fields.

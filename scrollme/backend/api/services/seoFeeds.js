@@ -19,7 +19,7 @@ const day = (date) => (date ? new Date(date).toISOString().slice(0, 10) : undefi
 // Same address the storefront links to (ProductTile): /<category>/<id>.
 const productPath = (p) => `/${p.category || 'product'}/${p._id}`;
 
-const STATIC_PAGES = ['/', '/products', '/about', '/contact-us', '/delivery', '/returns', '/terms', '/privacy'];
+const STATIC_PAGES = ['/', '/products', '/premium', '/about', '/contact-us', '/delivery', '/returns', '/terms', '/privacy'];
 
 // Men and Women: their menu sections that have products (as in the menu).
 // Electronics: every category and subcategory page.

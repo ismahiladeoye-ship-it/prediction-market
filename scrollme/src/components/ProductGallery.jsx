@@ -135,6 +135,8 @@ const ProductGallery = ({
   breadcrumbs = [],
   links = [],
   brands,
+  // Owner tag that fixes the list (the Premium page uses "premium").
+  tag = '',
   intro = '',
   notFound = false,
   notFoundText = 'This page does not exist',
@@ -184,6 +186,7 @@ const ProductGallery = ({
         subcategory,
         brands: brandList,
         brand,
+        tag,
         sort,
         inStock: inStock ? 'true' : '',
       });
@@ -193,7 +196,7 @@ const ProductGallery = ({
     } finally {
       setLoading(false);
     }
-  }, [page, q, department, section, category, subcategory, brandList, brand, sort, inStock, notFound]);
+  }, [page, q, department, section, category, subcategory, brandList, brand, tag, sort, inStock, notFound]);
 
   useEffect(() => {
     fetchProducts();
@@ -244,86 +247,89 @@ const ProductGallery = ({
         </Chips>
       )}
       <Box px={{ base: 4, md: 8 }} py={4} minHeight='60vh'>
-        <Flex as='section' aria-label='Filters' gap={3} wrap='wrap' align='flex-end' mb={6}>
-          {!fixedDepartment && (
-            <FilterSelect
-              label='Department'
-              allLabel='All departments'
-              value={department}
-              onChange={(v) => updateParams({ department: v })}
-              options={departments.map((d) => [d.slug, d.title])}
-            />
-          )}
-          {brands?.length > 0 && (
-            <FilterSelect
-              label='Brand'
-              allLabel='All brands'
-              value={brand}
-              onChange={(v) => updateParams({ brand: v })}
-              options={brands.map((b) => [b, b])}
-            />
-          )}
-          {section && types.length > 1 && (
-            <FilterSelect
-              label='Type'
-              allLabel={`All ${(title || '').toLowerCase()}`}
-              value={type?.value || ''}
-              onChange={(v) => updateParams({ type: v })}
-              options={types.map((t) => [t.value, t.label])}
-            />
-          )}
-          {!section && !fixedCategory && (
-            <FilterSelect
-              label='Category'
-              allLabel='All categories'
-              value={category}
-              onChange={(v) => updateParams({ category: v, subcategory: '' })}
-              options={categoryOptions}
-            />
-          )}
-          {!section && !fixedSubcategory && category && subcategoryOptions.length > 0 && (
-            <FilterSelect
-              label='Subcategory'
-              allLabel={`All ${categoryTitle(department, category).toLowerCase()}`}
-              value={subcategory}
-              onChange={(v) => updateParams({ subcategory: v })}
-              options={subcategoryOptions}
-            />
-          )}
-          <Box minW={{ base: '100%', sm: '180px' }}>
-            <Text fontSize='sm' fontWeight={600} mb={1}>
-              Sort by
-            </Text>
-            <Select
-              bg='var(--surface)'
-              borderColor='var(--line)'
-              color='var(--ink)'
-              value={sort}
-              onChange={(e) => updateParams({ sort: e.target.value === 'newest' ? '' : e.target.value })}
-              aria-label='Sort products'
+        {/* A tag page (Premium) is a short hand-picked list: no filters. */}
+        {!tag && (
+          <Flex as='section' aria-label='Filters' gap={3} wrap='wrap' align='flex-end' mb={6}>
+            {!fixedDepartment && (
+              <FilterSelect
+                label='Department'
+                allLabel='All departments'
+                value={department}
+                onChange={(v) => updateParams({ department: v })}
+                options={departments.map((d) => [d.slug, d.title])}
+              />
+            )}
+            {brands?.length > 0 && (
+              <FilterSelect
+                label='Brand'
+                allLabel='All brands'
+                value={brand}
+                onChange={(v) => updateParams({ brand: v })}
+                options={brands.map((b) => [b, b])}
+              />
+            )}
+            {section && types.length > 1 && (
+              <FilterSelect
+                label='Type'
+                allLabel={`All ${(title || '').toLowerCase()}`}
+                value={type?.value || ''}
+                onChange={(v) => updateParams({ type: v })}
+                options={types.map((t) => [t.value, t.label])}
+              />
+            )}
+            {!section && !fixedCategory && (
+              <FilterSelect
+                label='Category'
+                allLabel='All categories'
+                value={category}
+                onChange={(v) => updateParams({ category: v, subcategory: '' })}
+                options={categoryOptions}
+              />
+            )}
+            {!section && !fixedSubcategory && category && subcategoryOptions.length > 0 && (
+              <FilterSelect
+                label='Subcategory'
+                allLabel={`All ${categoryTitle(department, category).toLowerCase()}`}
+                value={subcategory}
+                onChange={(v) => updateParams({ subcategory: v })}
+                options={subcategoryOptions}
+              />
+            )}
+            <Box minW={{ base: '100%', sm: '180px' }}>
+              <Text fontSize='sm' fontWeight={600} mb={1}>
+                Sort by
+              </Text>
+              <Select
+                bg='var(--surface)'
+                borderColor='var(--line)'
+                color='var(--ink)'
+                value={sort}
+                onChange={(e) => updateParams({ sort: e.target.value === 'newest' ? '' : e.target.value })}
+                aria-label='Sort products'
+              >
+                {SORTS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Box>
+            <Checkbox
+              colorScheme='brand'
+              sx={{ '.chakra-checkbox__control[data-checked]': { bg: 'var(--ink)', borderColor: 'var(--ink)', color: 'var(--paper)' } }}
+              isChecked={inStock}
+              onChange={(e) => updateParams({ inStock: e.target.checked ? 'true' : '' })}
+              pb={2}
             >
-              {SORTS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Box>
-          <Checkbox
-            colorScheme='brand'
-            sx={{ '.chakra-checkbox__control[data-checked]': { bg: 'var(--ink)', borderColor: 'var(--ink)', color: 'var(--paper)' } }}
-            isChecked={inStock}
-            onChange={(e) => updateParams({ inStock: e.target.checked ? 'true' : '' })}
-            pb={2}
-          >
-            In stock only
-          </Checkbox>
-          {hasFilters && (
-            <Button variant='link' color='var(--ink)' pb={2} onClick={() => setSearchParams(new URLSearchParams())}>
-              Clear filters
-            </Button>
-          )}
-        </Flex>
+              In stock only
+            </Checkbox>
+            {hasFilters && (
+              <Button variant='link' color='var(--ink)' pb={2} onClick={() => setSearchParams(new URLSearchParams())}>
+                Clear filters
+              </Button>
+            )}
+          </Flex>
+        )}
 
         {loading ? (
           <Box textAlign='center' mt={5}>

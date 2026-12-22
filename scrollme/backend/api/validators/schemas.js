@@ -90,6 +90,14 @@ const productListQuery = z.object({
   // Several brands at once, comma-separated (brand sections such as Women >
   // Activewear brands).
   brands: z.string().trim().max(600).optional(),
+  // One owner tag, e.g. "premium" for the Premium page.
+  tag: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(40)
+    .regex(/^[a-z0-9-]*$/, 'Invalid tag')
+    .optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
   inStock: z.enum(['true', 'false']).optional(),

@@ -44,6 +44,20 @@ describe('ProductGallery', () => {
     expect(screen.getByText('Results for “shirt”')).toBeInTheDocument();
   });
 
+  it('lists a tag (the Premium page) and shows ? for contact-us items', async () => {
+    listProductsAPI.mockResolvedValue({
+      products: [product('p1', { name: 'Goyard Backpack', price: 0, priceOnRequest: true })],
+      totalPages: 1,
+      totalProducts: 1,
+    });
+    renderWithProviders(<ProductGallery tag='premium' title='Premium' />, { route: '/premium' });
+    expect(await screen.findByText('Goyard Backpack')).toBeInTheDocument();
+    expect(screen.getByLabelText('Price: contact us')).toHaveTextContent('?');
+    expect(screen.queryByText(/£0/)).not.toBeInTheDocument();
+    expect(listProductsAPI).toHaveBeenCalledWith(expect.objectContaining({ tag: 'premium' }));
+    expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
+  });
+
   it('shows an empty state', async () => {
     listProductsAPI.mockResolvedValue({ products: [], totalPages: 0, totalProducts: 0 });
     renderWithProviders(<ProductGallery />, { route: '/products?q=zzz' });

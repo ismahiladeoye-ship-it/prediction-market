@@ -479,6 +479,7 @@ const Navbar = () => {
               </NavButton>
             ))}
           </span>
+          <NavLink to='/premium'>Premium</NavLink>
           <NavLink to='/about'>About</NavLink>
           <NavLink to='/contact-us'>Contact</NavLink>
           {isAdmin && <NavLink to='/admin'>Admin</NavLink>}
@@ -625,6 +626,9 @@ const Navbar = () => {
             <DrawerList>
               <li>
                 <Link to='/'>Home</Link>
+              </li>
+              <li>
+                <Link to='/premium'>Premium</Link>
               </li>
               <li>
                 <Link to='/contact-us'>Contact</Link>
