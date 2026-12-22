@@ -16,10 +16,10 @@ const Card = styled.div`
   position: relative;
   overflow: hidden;
   border-radius: var(--radius);
-  height: clamp(440px, 72vh, 600px);
+  height: clamp(340px, 50vh, 420px);
   background: #1a1a1a;
   @media (min-width: 900px) {
-    height: clamp(420px, 58vh, 540px);
+    height: clamp(340px, 52vh, 420px);
   }
   color: white;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
@@ -41,7 +41,7 @@ const Content = styled.div`
   position: absolute;
   left: 0;
   right: 0;
-  top: 16%;
+  top: 14%;
   padding: 0 28px;
   max-width: 900px;
   @media (min-width: 900px) {
@@ -55,30 +55,30 @@ const Title = styled.h1`
   font-family: var(--font-display);
   font-weight: 400;
   text-transform: uppercase;
-  font-size: clamp(52px, 11vw, 88px);
+  font-size: clamp(38px, 8.5vw, 64px);
   line-height: 0.92;
   letter-spacing: 0.01em;
 `;
 
 const Subtitle = styled.p`
-  margin: 18px 0 26px;
+  margin: 12px 0 18px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: clamp(14px, 3.6vw, 18px);
+  font-size: clamp(12px, 3.2vw, 15px);
 `;
 
 const Cta = styled(Link)`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 130px;
-  height: 54px;
-  padding: 0 30px;
-  border-radius: 16px;
+  min-width: 110px;
+  height: 46px;
+  padding: 0 26px;
+  border-radius: 14px;
   background: white;
   color: #0d0d0d;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   transition: transform 0.2s ease;
@@ -89,7 +89,7 @@ const Cta = styled(Link)`
 
 const Controls = styled.div`
   position: absolute;
-  bottom: 24px;
+  bottom: 18px;
   left: 0;
   right: 0;
   display: flex;
@@ -98,8 +98,8 @@ const Controls = styled.div`
 `;
 
 const Control = styled.button`
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: none;
   background: white;
@@ -111,7 +111,7 @@ const Control = styled.button`
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 `;
 
-// Rounded, dark hero card that cross-fades between the cover images set in
+// Rounded, dark hero card (made smaller at the owner's request, Dec 2026) that cross-fades between the cover images set in
 // Admin → Home page (or the starter ones).
 const Hero = () => {
   const [hero, setHero] = useState(null);
@@ -167,10 +167,10 @@ const Hero = () => {
         {slides.length > 1 && (
           <Controls>
             <Control type='button' aria-label='Previous slide' onClick={() => go(-1)}>
-              <HiOutlineChevronLeft size={22} />
+              <HiOutlineChevronLeft size={20} />
             </Control>
             <Control type='button' aria-label='Next slide' onClick={() => go(1)}>
-              <HiOutlineChevronRight size={22} />
+              <HiOutlineChevronRight size={20} />
             </Control>
           </Controls>
         )}
