@@ -106,6 +106,17 @@ const Was = styled.s`
   color: var(--muted);
 `;
 
+// Beside the "?" on Premium (price-on-request) items.
+const PremiumNote = styled.span`
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: middle;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--muted);
+`;
+
 const Save = styled.span`
   margin-left: 6px;
   font-size: 12px;
@@ -140,7 +151,13 @@ const ProductTile = ({ product }) => {
       {product.brand && <Brand>{product.brand}</Brand>}
       <Name to={href}>{product.name}</Name>
       <Price>
-        {onRequest ? <span aria-label='Price: contact us'>?</span> : formatPrice(product.price)}
+        {onRequest ? (
+          <>
+            <span aria-label='Price: contact us'>?</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
+          </>
+        ) : (
+          formatPrice(product.price)
+        )}
         {saving && (
           <>
             {' '}

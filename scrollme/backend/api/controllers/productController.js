@@ -165,21 +165,20 @@ const SPECIAL_TAG = /^specials?$/i;
 // Both rows show only products with a real photo: one uploaded in Admin, or one
 // the shop adds by product name (src/shopPhotos.json and src/modelPhotos.json).
 // Products that would only show a drawing are left out.
-const NAMED_PHOTOS = [
-  ...Object.keys(require('../../../src/shopPhotos.json')),
-  ...Object.keys(require('../../../src/modelPhotos.json')),
-];
+const NAMED_PHOTOS = [...Object.keys(require('../../../src/shopPhotos.json')), ...Object.keys(require('../../../src/modelPhotos.json'))];
 const WITH_PHOTO = { $or: [{ 'images.0': { $exists: true } }, { imageUrl: { $nin: ['', null] } }, { name: { $in: NAMED_PHOTOS } }] };
 
+// Premium (price-on-request) pieces stay off the home page: they live on the
+// Premium page and in their own sections (owner's request, Dec 2026).
 exports.highlights = async (req, res) => {
-  const forSale = { isActive: true, stock: { $gt: 0 }, ...WITH_PHOTO };
+  const forSale = { isActive: true, stock: { $gt: 0 }, priceOnRequest: { $ne: true }, ...WITH_PHOTO };
   const pinned = await Product.find({ ...forSale, tags: SPECIAL_TAG })
     .sort({ updatedAt: -1, _id: 1 })
     .limit(HIGHLIGHTS)
     .select(HIDDEN)
     .lean();
   const deals = await Product.aggregate([
-    { $match: { ...forSale, priceOnRequest: { $ne: true }, retailPrice: { $gt: 0 }, _id: { $nin: pinned.map((p) => p._id) } } },
+    { $match: { ...forSale, retailPrice: { $gt: 0 }, _id: { $nin: pinned.map((p) => p._id) } } },
     { $addFields: { saving: { $divide: [{ $subtract: ['$retailPrice', '$price'] }, '$retailPrice'] } } },
     { $match: { saving: { $gt: 0 } } },
     ...onePerKind({ saving: -1, _id: 1 }),

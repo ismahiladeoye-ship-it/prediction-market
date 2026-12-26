@@ -47,14 +47,15 @@ describe('home page highlights', () => {
     expect(res.body.trending.map((p) => p.name)).not.toContain('Sony PlayStation 5 Console');
   });
 
-  it('never counts a price-on-request item as a deal, but shows it when pinned', async () => {
+  it('keeps Premium (price-on-request) items off the home page, even when pinned or newest', async () => {
     await createProduct({ name: 'Ask For Price', brand: 'Louis Vuitton', price: 0, retailPrice: 500, priceOnRequest: true });
+    await createProduct({ name: 'Pinned Ask', brand: 'Goyard', price: 0, priceOnRequest: true, tags: ['special', 'premium'] });
     await createProduct({ name: 'Real Deal', brand: 'Lacoste', price: 20, retailPrice: 60 });
-    let res = await request(ctx.app).get('/api/product/highlights');
+    const res = await request(ctx.app).get('/api/product/highlights');
     expect(res.body.specials.map((p) => p.name)).toEqual(['Real Deal']);
-    await createProduct({ name: 'Pinned Ask', brand: 'Goyard', price: 0, priceOnRequest: true, tags: ['special'] });
-    res = await request(ctx.app).get('/api/product/highlights');
-    expect(res.body.specials[0]).toMatchObject({ name: 'Pinned Ask', priceOnRequest: true });
+    const shown = [...res.body.specials, ...res.body.trending].map((p) => p.name);
+    expect(shown).not.toContain('Ask For Price');
+    expect(shown).not.toContain('Pinned Ask');
   });
 
   it('puts the most bought items first in hot & trending, then the newest, without repeating specials', async () => {
@@ -88,7 +89,15 @@ describe('home page highlights', () => {
   it('only shows products with a photo, counting photos the shop adds by name', async () => {
     await createProduct({ name: 'Drawing Only Deal', brand: 'Puma', subcategory: 'kind-a', price: 10, retailPrice: 100, imageUrl: '', images: [] });
     await createProduct({ name: 'Drawing Only New', brand: 'Vans', subcategory: 'kind-b', price: 10, imageUrl: '', createdAt: new Date('2026-12-01') });
-    await createProduct({ name: 'Uploaded Photo Deal', brand: 'Lacoste', subcategory: 'kind-c', price: 20, retailPrice: 60, imageUrl: '', images: ['https://example.com/a.webp'] });
+    await createProduct({
+      name: 'Uploaded Photo Deal',
+      brand: 'Lacoste',
+      subcategory: 'kind-c',
+      price: 20,
+      retailPrice: 60,
+      imageUrl: '',
+      images: ['https://example.com/a.webp'],
+    });
     await createProduct({ name: 'Apple iPhone 17 256GB – Black', brand: 'Apple', subcategory: 'mobile-phones', price: 650, imageUrl: '' });
     const res = await request(ctx.app).get('/api/product/highlights');
     expect(res.body.specials.map((p) => p.name)).toEqual(['Uploaded Photo Deal']);
