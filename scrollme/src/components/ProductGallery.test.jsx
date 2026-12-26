@@ -52,7 +52,7 @@ describe('ProductGallery', () => {
     });
     renderWithProviders(<ProductGallery tag='premium' title='Premium' />, { route: '/premium' });
     expect(await screen.findByText('Goyard Backpack')).toBeInTheDocument();
-    expect(screen.getByLabelText('Price: contact us')).toHaveTextContent('?');
+    expect(screen.getByLabelText('Price: contact us')).toHaveTextContent('Contact only');
     expect(screen.queryByText(/£0/)).not.toBeInTheDocument();
     expect(listProductsAPI).toHaveBeenCalledWith(expect.objectContaining({ tag: 'premium' }));
     expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();

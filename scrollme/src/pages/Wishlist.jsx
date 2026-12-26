@@ -50,6 +50,12 @@ const Price = styled.p`
   margin-bottom: 10px;
 `;
 
+const PremiumNote = styled.span`
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+`;
+
 const RemoveButton = styled.button`
   position: absolute;
   top: 10px;
@@ -138,7 +144,15 @@ const Wishlist = () => {
                 <Image src={imageSrc(product?.imageUrl, product)} alt={product?.name} onError={fallbackTo(product)} />
               </Link>
               <Title>{product?.name}</Title>
-              <Price>{product?.priceOnRequest ? <span aria-label='Price: contact us'>?</span> : formatPrice(product?.price)}</Price>
+              <Price>
+                {product?.priceOnRequest ? (
+                  <>
+                    <span aria-label='Price: contact us'>Contact only</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
+                  </>
+                ) : (
+                  formatPrice(product?.price)
+                )}
+              </Price>
               {product?.isActive === false || product?.inStock === false ? (
                 <Unavailable>Currently unavailable</Unavailable>
               ) : product?.priceOnRequest ? (

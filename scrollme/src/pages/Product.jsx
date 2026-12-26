@@ -297,7 +297,10 @@ const Product = () => {
           <Desc>{product?.description}</Desc>
           {onRequest ? (
             <PriceBlock>
-              <Price aria-label='Price: contact us'>?</Price>
+              <PremiumLine>
+                <Price aria-label='Price: contact us'>Contact only</Price>
+                <PremiumNote>Premium product · Contact to buy</PremiumNote>
+              </PremiumLine>
               <RetailLine>Contact us for the price and to order this item.</RetailLine>
             </PriceBlock>
           ) : saving ? (
@@ -563,6 +566,20 @@ const RetailLine = styled.span`
   s {
     margin-left: 6px;
   }
+`;
+
+// "Contact only" with its Premium label beside it, on price-on-request items.
+const PremiumLine = styled.div`
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+`;
+
+const PremiumNote = styled.span`
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
 `;
 
 const OurLine = styled.div`
