@@ -147,7 +147,7 @@ const Wishlist = () => {
               <Price>
                 {product?.priceOnRequest ? (
                   <>
-                    <span aria-label='Price: contact us'>?</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
+                    <span aria-label='Price: contact us'>Contact only</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
                   </>
                 ) : (
                   formatPrice(product?.price)

@@ -3,7 +3,7 @@ import ProductGallery from '../components/ProductGallery';
 import Footer from '../components/Footer';
 
 // The Premium page: the owner's hand-picked pieces (products tagged
-// "premium"). They are price on request, so each shows "?" and a Contact us
+// "premium"). They are price on request, so each shows "Contact only" and a Contact us
 // button instead of Add to bag.
 const Premium = () => (
   <div>

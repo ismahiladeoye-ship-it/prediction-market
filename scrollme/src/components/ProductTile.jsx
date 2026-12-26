@@ -106,7 +106,7 @@ const Was = styled.s`
   color: var(--muted);
 `;
 
-// Beside the "?" on Premium (price-on-request) items.
+// Beside "Contact only" on Premium (price-on-request) items.
 const PremiumNote = styled.span`
   display: inline-block;
   margin-left: 4px;
@@ -153,7 +153,7 @@ const ProductTile = ({ product }) => {
       <Price>
         {onRequest ? (
           <>
-            <span aria-label='Price: contact us'>?</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
+            <span aria-label='Price: contact us'>Contact only</span> <PremiumNote>Premium product · Contact to buy</PremiumNote>
           </>
         ) : (
           formatPrice(product.price)
