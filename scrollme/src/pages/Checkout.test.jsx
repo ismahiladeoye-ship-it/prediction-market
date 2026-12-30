@@ -29,6 +29,9 @@ const account = {
 };
 
 beforeEach(() => {
+  // Not part of the test browser.
+  Element.prototype.scrollIntoView = jest.fn();
+  window.scrollTo = jest.fn();
   viewCartAPI.mockResolvedValue(bag);
   getPaymentMethodsAPI.mockResolvedValue({ methods: ['card'], testMode: false });
   placeOrderAPI.mockResolvedValue({ order: { id: 'o1' }, checkoutUrl: null });
@@ -88,6 +91,7 @@ describe('checkout without an account', () => {
     await placeOrder();
     fireEvent.click(await screen.findByRole('button', { name: /Confirm/ }));
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Email address')).toHaveFocus());
   });
 });
 
@@ -101,6 +105,20 @@ describe('checkout with an account', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Confirm/ }));
     await waitFor(() => expect(placeOrderAPI).toHaveBeenCalledTimes(1));
     expect(placeOrderAPI.mock.calls[0][0].email).toBeUndefined();
+  });
+
+  it('says so when they were signed out while paying', async () => {
+    placeOrderAPI.mockRejectedValue({
+      response: { data: { message: 'Enter your email address', details: [{ field: 'email', message: 'Enter your email address' }] } },
+    });
+    await openCheckout(account);
+    fillAddress();
+    await placeOrder();
+    viewCartAPI.mockResolvedValue({ ...bag, items: [], totalQuantity: 0, guest: true });
+    fireEvent.click(await screen.findByRole('button', { name: /Confirm/ }));
+    expect(await screen.findByText(/Your bag is empty/)).toBeInTheDocument();
+    expect(screen.getByText('You have been signed out. Sign in again to carry on.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 
   it('is open before the email address is confirmed', async () => {

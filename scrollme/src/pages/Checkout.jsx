@@ -56,6 +56,7 @@ const Checkout = () => {
   const [address, setAddress] = useState({ ...EMPTY_ADDRESS, fullName: user.name || '' });
   const [deliveryMethod, setDeliveryMethod] = useState('standard');
   const [errors, setErrors] = useState({});
+  const [refused, setRefused] = useState(null); // { box }: the first one the shop turned down
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [payment, setPayment] = useState({ methods: ['card'], testMode: false });
@@ -95,6 +96,19 @@ const Checkout = () => {
   useEffect(() => {
     if (!countries.includes(address.country)) setAddress((a) => ({ ...a, country: countries[0] }));
   }, [countries, address.country]);
+
+  // The order button is at the foot of a long page on a phone, so bring what
+  // needs their attention into view.
+  useEffect(() => {
+    const box = refused && document.getElementById(`checkout-${refused.box}`);
+    if (!box) return;
+    box.scrollIntoView({ block: 'center' });
+    box.focus({ preventScroll: true });
+  }, [refused]);
+  const bagEmpty = loaded && cart.items.length === 0;
+  useEffect(() => {
+    if (bagEmpty) window.scrollTo(0, 0);
+  }, [bagEmpty]);
 
   const setField = (field) => (e) => {
     setAddress((a) => ({ ...a, [field]: e.target.value }));
@@ -138,8 +152,8 @@ const Checkout = () => {
       }
     } catch (error) {
       const details = error.response?.data?.details;
+      const fieldErrors = {};
       if (Array.isArray(details)) {
-        const fieldErrors = {};
         details.forEach((d) => {
           const key = d.field?.replace('shippingAddress.', '');
           if (key) fieldErrors[key] = d.message;
@@ -147,19 +161,22 @@ const Checkout = () => {
         setErrors(fieldErrors);
       }
       setSheet(null);
+      // Only a guest is asked for an email address.
+      const signedOut = !guest && fieldErrors.email;
       toast({
         title: 'Could not place your order',
-        description: getErrorMessage(error),
+        description: signedOut ? 'You have been signed out. Sign in again to carry on.' : getErrorMessage(error),
         status: 'error',
         duration: 6000,
         isClosable: true,
       });
-      dispatch(viewCart(deliveryMethod));
+      await dispatch(viewCart(deliveryMethod));
       setSubmitting(false);
+      setRefused({ box: Object.keys(fieldErrors)[0] });
     }
   };
 
-  if (loaded && cart.items.length === 0) {
+  if (bagEmpty) {
     return (
       <Container>
         <Navbar />
