@@ -164,14 +164,9 @@ const checkout = z.object({
 const resumePayment = z.object({ paymentMethod: paymentMethod.optional() });
 
 // A product photo: an uploaded file (/api/uploads/…) or an http(s) link.
-const imageRef = z
-  .string()
-  .trim()
-  .max(2000)
-  .refine(
-    (v) => /^\/api\/uploads\/[a-f0-9]{32}\.webp$/.test(v) || (/^https?:\/\//i.test(v) && URL.canParse(v)),
-    'Image must be an uploaded photo or a link starting with http:// or https://'
-  );
+const isPhoto = (v) => /^\/api\/uploads\/[a-f0-9]{32}\.webp$/.test(v) || (/^https?:\/\//i.test(v) && URL.canParse(v));
+const NOT_A_PHOTO = 'Image must be an uploaded photo or a link starting with http:// or https://';
+const imageRef = z.string().trim().max(2000).refine(isPhoto, NOT_A_PHOTO);
 
 // A page on this shop, e.g. /men/shoes-boots or /products?q=tracksuit.
 // Never another site: "//host" and "/\host" are refused because browsers
@@ -182,11 +177,18 @@ const internalLink = z
   .max(200)
   .regex(/^\/(?![/\\])\S*$/, 'Use a page on this shop starting with /, e.g. /men/shoes-boots');
 
-// Home page cover images (hero slides).
+// Home page cover images (hero slides). The starter ones are files of the shop's
+// own (public/hero), sent back unchanged when an admin replaces only some.
+const isStarterPhoto = (v) => /^\/hero\/[\w-]+\.webp$/.test(v);
 const heroSlide = z
   .object({
     // Also used inside CSS url(), so no quotes, brackets or spaces.
-    image: imageRef.refine((v) => !/["'()\\\s<>]/.test(v), 'That photo link contains characters that are not allowed'),
+    image: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => isStarterPhoto(v) || isPhoto(v), NOT_A_PHOTO)
+      .refine((v) => !/["'()\\\s<>]/.test(v), 'That photo link contains characters that are not allowed'),
     title: z.string().trim().min(1, 'Add a heading').max(60, 'Keep the heading to 60 characters'),
     subtitle: z.string().trim().max(120, 'Keep the text to 120 characters').default(''),
     cta: z.string().trim().min(1, 'Add the button text').max(24, 'Keep the button text to 24 characters'),

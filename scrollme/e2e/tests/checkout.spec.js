@@ -1,6 +1,9 @@
 const { test, expect } = require('@playwright/test');
 const { login, chooseSize, findProduct, createProduct, stockOf, fillAddress, lastEmail, money } = require('./helpers');
 
+// Tests share the demo account, so its bag may hold something from the one before.
+const emptyBag = async (page) => expect((await page.request.delete('/api/cart/clear')).ok()).toBe(true);
+
 const addToBag = async (page, product) => {
   await page.goto(`/${product.category}/${product._id}`);
   if (product.sizes.length) await chooseSize(page, product.sizes[0]);
@@ -26,9 +29,7 @@ test.describe('cart and checkout', () => {
   test('cart totals come from the server and quantity updates', async ({ page, request }) => {
     const product = await findProduct(request, 'inStock=true&minPrice=100&maxPrice=500');
     await login(page);
-    await page.goto('/cart');
-    // Start from an empty cart.
-    for (const btn of await page.getByRole('button', { name: 'Remove' }).all()) await btn.click();
+    await emptyBag(page);
     await addToBag(page, product);
 
     await page.goto('/cart');
@@ -147,8 +148,7 @@ test.describe('cart and checkout', () => {
     // Under £50, so that delivery is charged.
     const product = await createProduct(request, { name: `E2E Basic Tee ${Date.now()}`, price: 35.5 });
     await login(page);
-    await page.goto('/cart');
-    for (const btn of await page.getByRole('button', { name: 'Remove' }).all()) await btn.click();
+    await emptyBag(page);
     await addToBag(page, product);
 
     // £2.99 delivery and a nudge towards free delivery.

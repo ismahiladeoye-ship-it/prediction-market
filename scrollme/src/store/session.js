@@ -1,3 +1,4 @@
+import { FLUSH } from 'redux-persist';
 import { getMeAPI } from '../services/auth/authService';
 import { UserSingOutAPI } from '../services/userAPI/userService';
 import { logOut, setAuthChecked, setUser } from './slices/userSlice';
@@ -7,6 +8,9 @@ import { clearWishlist, syncWishlistAfterLogin } from './slices/wishlistSlice';
 // Loads everything that belongs to a signed-in account.
 export const startSession = (user) => async (dispatch, getState) => {
   dispatch(setUser(user));
+  // Saved on this device at once: a slow phone could otherwise open the next page
+  // before it knows they are signed in, and ask them to sign in again.
+  dispatch({ type: FLUSH, result: () => {} });
   const guestWishlist = getState().wishlist.items.map((i) => i._id);
   await Promise.allSettled([dispatch(viewCart()), dispatch(syncWishlistAfterLogin(guestWishlist))]);
 };

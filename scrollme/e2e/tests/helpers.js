@@ -48,8 +48,10 @@ const login = async (page, { username, password, mfaSecret } = SEEDED) => {
   await expect(page).not.toHaveURL(/\/login$/);
 };
 
-// Signs an API request context in as the demo admin (password + code).
+// Signs an API request context in as the demo admin (password + code), unless it
+// already is: a second code can mean waiting 30 seconds for the next one.
 const apiLoginAdmin = async (request) => {
+  if ((await request.get('/api/admin/stats')).ok()) return;
   const res = await request.post('/api/auth/login', { data: { username: ADMIN.username, password: ADMIN.password } });
   expect((await res.json()).mfaRequired).toBe(true);
   await submitTotp(ADMIN.mfaSecret, async (code) => (await request.post('/api/auth/mfa/verify', { data: { code } })).ok());

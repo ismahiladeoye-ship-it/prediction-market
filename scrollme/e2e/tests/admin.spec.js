@@ -157,7 +157,7 @@ test.describe('administration', () => {
     await expect(other.getByText('Recovery codes left: 9')).toBeVisible();
   });
 
-  test('admin sets the home page cover images from their own photos', async ({ page }) => {
+  test('admin sets the home page cover images from their own photos', async ({ page, browser }) => {
     await login(page, ADMIN);
     await page.goto('/admin/home');
     await expect(page.getByText('These are the starter cover images.')).toBeVisible();
@@ -168,16 +168,19 @@ test.describe('administration', () => {
     await expect(first.getByRole('img', { name: 'Cover image 1 preview' })).toHaveAttribute('src', /^\/api\/uploads\/[a-f0-9]{32}\.webp$/);
     await first.getByRole('textbox', { name: 'Heading', exact: true }).fill('Our shoe restock is here');
     await first.getByLabel('Text under the heading').fill('New pairs this week');
-    await first.getByLabel('Button goes to').selectOption({ label: 'Men · Shoes & Boots' });
+    await first.getByLabel('Button goes to').selectOption({ label: 'Men · Shoes' });
     await page.getByRole('group', { name: 'Cover image 4' }).getByRole('button', { name: 'Remove' }).click();
-    await page.getByText('Show cover images in black and white').click();
+    // The shop shows them in colour unless this is ticked.
+    await expect(page.getByRole('checkbox', { name: 'Show cover images in black and white' })).not.toBeChecked();
     await page.getByRole('button', { name: 'Save cover images' }).click();
     await expect(page.getByText('Home page updated').first()).toBeVisible();
 
-    await page.goto('/');
-    const featured = page.locator('[aria-label="Featured"]');
+    // Each look at the shop is a new visitor: a browser keeps its copy for a few minutes.
+    const visitor = await browser.newPage();
+    await visitor.goto('/');
+    const featured = visitor.locator('[aria-label="Featured"]');
     await expect(featured.getByRole('heading', { level: 1, name: 'Our shoe restock is here' })).toBeVisible();
-    await expect(featured.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/men/shoes-boots');
+    await expect(featured.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/men/shoes');
     const backgrounds = await featured.evaluate((el) =>
       [...el.querySelectorAll('[aria-hidden="true"]')]
         .map((d) => `${getComputedStyle(d).backgroundImage} ${getComputedStyle(d).filter}`)
@@ -192,7 +195,8 @@ test.describe('administration', () => {
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Use the starter cover images' }).click();
     await expect(page.getByText('Starter cover images restored').first()).toBeVisible();
-    await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Footwear, sourced' })).toBeVisible();
+    const nextVisitor = await browser.newPage();
+    await nextVisitor.goto('/');
+    await expect(nextVisitor.getByRole('heading', { level: 1, name: 'Footwear, sourced' })).toBeVisible();
   });
 });

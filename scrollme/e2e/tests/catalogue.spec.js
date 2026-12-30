@@ -4,13 +4,14 @@ const { findProduct, createProduct } = require('./helpers');
 test.describe('catalogue', () => {
   test('home page shows the store sections and real products @phone', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('FREE UK DELIVERY ON ORDERS OVER £100')).toBeVisible();
+    await expect(page.getByText('£2.99 UK DELIVERY · FREE FROM £50')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Footwear, sourced' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Shop by category' })).toBeVisible();
-    for (const name of ["Men's Clothing", "Women's Clothing", "Men's Shoes & Boots", "Women's Shoes & Boots"]) {
+    for (const name of ['Hot & trending', 'Shop by category', 'Brands and stores we source from', 'FAQ']) {
       await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('link', { name: /^Men's Shoes & Boots/ }).first()).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Categories', exact: true }).getByRole('link', { name: "Men's Shoes & Boots" })
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: /Add .* to wishlist/ }).first()).toBeAttached();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -25,7 +26,6 @@ test.describe('catalogue', () => {
     await page.getByLabel('Search products').press('Enter');
     await expect(page).toHaveURL(new RegExp(`/products\\?q=${word}`));
     await expect(page.getByRole('heading', { name: `Results for “${word}”` })).toBeVisible();
-    await expect(page.getByText(/\d+ products?/)).toBeVisible();
 
     await page.getByLabel('Sort products').selectOption('price_asc');
     await expect(page).toHaveURL(/sort=price_asc/);
@@ -33,6 +33,8 @@ test.describe('catalogue', () => {
     const prices = await page.getByText(/^£\d/).allTextContents();
     const values = prices.map((t) => Number(t.replace(/[^\d.]/g, '')));
     expect(values).toEqual([...values].sort((a, b) => a - b));
+    // How many products there are is for admins only.
+    await expect(page.getByText(/\d+ (products?|items?)\b/)).toHaveCount(0);
   });
 
   test('shows an empty state for searches without results', async ({ page }) => {
@@ -40,59 +42,37 @@ test.describe('catalogue', () => {
     await expect(page.getByText('No products found')).toBeVisible();
   });
 
-  test('category slider, shortcut buttons and the Men/Women/Electronics menus open department pages', async ({ page }) => {
+  test('category tiles and the Men/Women/Electronics menus open their pages', async ({ page }) => {
     await page.goto('/');
-    const slider = page.getByRole('region', { name: 'Categories', exact: true });
-    await slider.getByRole('button', { name: 'Next: Categories' }).click();
-    await slider.getByRole('link', { name: /^Women's Shoes & Boots, [\d,]+ items$/ }).click();
-    await expect(page).toHaveURL(/\/women\/shoes-boots$/);
-    await expect(page.getByRole('heading', { level: 1, name: "Women's Shoes & Boots" })).toBeVisible();
-
-    await page.goto('/');
-    await page.getByRole('navigation', { name: "Men's Clothing categories", exact: true }).getByRole('link', { name: 'T-shirts' }).click();
-    await expect(page).toHaveURL(/\/men\/clothing\/t-shirts$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'T-shirts' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Men');
-
-    // Shoes & Boots buttons are brand searches within the category.
-    await page.goto('/');
-    await page
-      .getByRole('navigation', { name: "Men's Shoes & Boots categories", exact: true })
-      .getByRole('link', { name: 'UGG Tasman' })
-      .click();
-    await expect(page).toHaveURL(/\/men\/shoes-boots\?q=ugg%20tasman$/);
+    await page.getByRole('region', { name: 'Categories', exact: true }).getByRole('link', { name: "Men's Shoes & Boots" }).click();
+    await expect(page).toHaveURL(/\/men\/shoes-boots$/);
     await expect(page.getByRole('heading', { level: 1, name: "Men's Shoes & Boots" })).toBeVisible();
 
-    await page.goto('/');
-    await page.getByRole('link', { name: "View all Women's Clothing" }).click();
-    await expect(page).toHaveURL(/\/women\/clothing$/);
-
-    // Desktop menu: Women opens every category with its subcategories.
     const nav = page.getByRole('navigation', { name: 'Main' });
-    await nav.getByRole('button', { name: 'Women' }).click();
-    const panel = page.getByRole('region', { name: 'Women categories', exact: true });
-    await expect(panel.getByRole('link', { name: 'Knee-high boots' })).toBeVisible();
-    await panel.getByRole('link', { name: 'Dresses', exact: true }).click();
-    await expect(page).toHaveURL(/\/women\/dresses$/);
-    await expect(page.getByRole('heading', { level: 1, name: "Women's Dresses" })).toBeVisible();
-    await page
-      .getByRole('navigation', { name: "Women's Dresses categories", exact: true })
-      .getByRole('link', { name: 'Midi dresses' })
-      .click();
-    await expect(page).toHaveURL(/\/women\/dresses\/midi-dresses$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Midi dresses' })).toBeVisible();
-
-    // Electronics is its own section.
-    await nav.getByRole('button', { name: 'Electronics' }).click();
-    await page
-      .getByRole('region', { name: 'Electronics categories', exact: true })
-      .getByRole('link', { name: 'Gaming', exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/electronics\/gaming$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Gaming' })).toBeVisible();
-    await expect(
-      page.getByRole('navigation', { name: 'Gaming categories', exact: true }).getByRole('link', { name: 'Consoles' })
-    ).toBeVisible();
+    const openFromMenu = async (menu, link) => {
+      await nav.getByRole('button', { name: menu, exact: true }).click();
+      await page
+        .getByRole('region', { name: `${menu} categories`, exact: true })
+        .getByRole('link', { name: link, exact: true })
+        .click();
+    };
+    for (const [menu, link, url] of [
+      ['Men', 'T-shirts', /\/men\/t-shirts$/],
+      ['Women', 'Jackets', /\/women\/jackets$/],
+      ['Women', 'Fragrance', /\/women\/fragrance$/],
+      ['Electronics', 'Gaming', /\/electronics\/gaming$/],
+    ]) {
+      await openFromMenu(menu, link);
+      await expect(page).toHaveURL(url);
+      await expect(page.getByRole('heading', { level: 1, name: new RegExp(link, 'i') })).toBeVisible();
+    }
+    // Only these four kinds of electronics are sold.
+    await nav.getByRole('button', { name: 'Electronics', exact: true }).click();
+    const electronics = page.getByRole('region', { name: 'Electronics categories', exact: true });
+    for (const name of ['Phones & Tablets', 'Headphones & Speakers', 'Smart Watches', 'Gaming']) {
+      await expect(electronics.getByRole('link', { name, exact: true })).toBeVisible();
+    }
+    await expect(electronics.getByRole('link', { name: /camera|laptop|tv/i })).toHaveCount(0);
 
     await page.goto('/women/not-a-category');
     await expect(page.getByText('This category does not exist')).toBeVisible();
@@ -101,7 +81,7 @@ test.describe('catalogue', () => {
     await expect(page).toHaveURL(/\/products$/);
   });
 
-  test('phone menu opens Men and Women categories and their subcategories @phone', async ({ page, isMobile }) => {
+  test('phone menu opens the Men and Women sections @phone', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The hamburger menu only exists on phones');
     await page.goto('/');
     await page.getByRole('button', { name: 'Open menu' }).click();
@@ -109,16 +89,13 @@ test.describe('catalogue', () => {
     for (const name of ['Home', 'Contact', 'About us', 'Login', 'Shop all Men']) {
       await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
     }
-    await menu.getByRole('button', { name: 'Shoes & Boots' }).click();
-    await expect(menu.getByRole('link', { name: 'Shop all Shoes & Boots' })).toBeVisible();
-    await menu.getByRole('link', { name: 'Trainers', exact: true }).click();
-    await expect(page).toHaveURL(/\/men\/shoes-boots\/trainers$/);
+    await menu.getByRole('link', { name: 'Shoes', exact: true }).click();
+    await expect(page).toHaveURL(/\/men\/shoes$/);
 
     await page.getByRole('button', { name: 'Open menu' }).click();
     await menu.getByRole('button', { name: 'Women', exact: true }).click();
-    await menu.getByRole('button', { name: 'Dresses' }).click();
-    await menu.getByRole('link', { name: 'Maxi dresses' }).click();
-    await expect(page).toHaveURL(/\/women\/dresses\/maxi-dresses$/);
+    await menu.getByRole('link', { name: 'Hoodies', exact: true }).click();
+    await expect(page).toHaveURL(/\/women\/hoodies$/);
   });
 
   test('product page shows real sizes and colour, and 404s cleanly', async ({ page, request }) => {

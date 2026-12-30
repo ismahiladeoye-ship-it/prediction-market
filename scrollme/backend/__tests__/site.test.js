@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const request = require('supertest');
 const { useTestApp, signedInAgent } = require('./helpers/setup');
 
@@ -39,6 +41,18 @@ describe('home page cover images', () => {
 
     expect((await agent.delete('/api/admin/home')).status).toBe(200);
     expect((await request(ctx.app).get('/api/site/home')).body.heroSlides).toBeNull();
+  });
+
+  it('keeps the starter photos an admin leaves as they are', async () => {
+    const { agent } = await signedInAgent(ctx.app, { roles: ['user', 'admin'] });
+    const starters = fs.readdirSync(path.join(__dirname, '../../public/hero')).map((file) => `/hero/${file}`);
+    expect(starters.length).toBeGreaterThan(0);
+    for (const image of starters) {
+      expect((await agent.put('/api/admin/home').send({ heroSlides: [slide(), slide({ image })] })).status).toBe(200);
+    }
+    for (const image of ['/hero/../robots.txt', '/hero/a.webp);x', '/images/a.webp']) {
+      expect((await agent.put('/api/admin/home').send({ heroSlides: [slide({ image })] })).status).toBe(400);
+    }
   });
 
   it('only links to pages on the shop and only shows uploaded or https photos', async () => {
