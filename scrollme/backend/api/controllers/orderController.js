@@ -1,10 +1,11 @@
 const Order = require('../models/orderModel');
 const { createOrderFromCart, markOrderPaid, changeStatus } = require('../services/orders');
+const { guestBagKey, rememberGuestOrder, isOrderLinkKey, ownsOrder, ordersOf } = require('../services/guests');
 const { getProvider } = require('../services/payments');
 const { checkPaymentMethod } = require('../services/payments/methods');
 const { fromCents } = require('../utils/money');
 const { getConfig } = require('../config/env');
-const { notFound, forbidden, conflict } = require('../utils/httpError');
+const { badRequest, notFound, forbidden, conflict } = require('../utils/httpError');
 const logger = require('../utils/logger');
 const { hasAdminAccess } = require('../middleware/authMiddleware');
 
@@ -19,6 +20,8 @@ const serializeOrder = (order, { admin = false } = {}) => {
     statusHistory: admin ? o.statusHistory : (o.statusHistory || []).map(({ status, at }) => ({ status, at })),
     email: o.email,
     userId: o.userId,
+    // Placed without an account.
+    guest: !o.userId,
     items: o.items.map((i) => ({
       productId: i.productId,
       name: i.name,
@@ -53,23 +56,35 @@ const serializeOrder = (order, { admin = false } = {}) => {
 const loadOwnOrder = async (req) => {
   const order = await Order.findById(req.params.orderId);
   if (!order) throw notFound('Order not found');
-  const isOwner = order.userId.equals(req.user._id);
-  if (!isOwner && !hasAdminAccess(req)) throw notFound('Order not found');
+  if (!ownsOrder(req, order) && !hasAdminAccess(req)) throw notFound('Order not found');
   return order;
 };
 
 exports.checkout = async (req, res) => {
-  // Order emails must reach the customer, so a new account confirms its address first.
-  if (req.user.emailVerified === false) {
-    throw forbidden('Please confirm your email address before placing an order. We emailed you a 6-digit code.', 'EMAIL_UNVERIFIED');
+  const { user } = req;
+  if (!user && !req.body.email) {
+    throw badRequest('Enter your email address', [{ field: 'email', message: 'Enter your email address' }]);
   }
-  const { order, checkoutUrl } = await createOrderFromCart(req.user, req.body);
+  const shopper = user
+    ? { userId: user._id, email: user.email, confirmed: user.emailVerified !== false }
+    : { guestKey: guestBagKey(req), email: req.body.email, confirmed: false };
+  const { order, checkoutUrl } = await createOrderFromCart(shopper, req.body);
+  if (!user) rememberGuestOrder(req, res, order._id);
   res.status(201).json({ order: serializeOrder(order), checkoutUrl });
+};
+
+// The private link in a guest's order emails: lets this browser open the order,
+// then goes to its page. A wrong or old link goes there too, where the page
+// says how to find an order.
+exports.openGuestOrder = async (req, res) => {
+  const { orderId } = req.params;
+  if (isOrderLinkKey(orderId, req.query.key)) rememberGuestOrder(req, res, orderId);
+  res.redirect(new URL(`/orders/${orderId}`, getConfig().APP_URL).toString());
 };
 
 exports.listMyOrders = async (req, res) => {
   const { page, limit } = req.validatedQuery;
-  const filter = { userId: req.user._id };
+  const filter = ordersOf(req.user);
   const [orders, total] = await Promise.all([
     Order.find(filter)
       .sort({ createdAt: -1 })
@@ -97,9 +112,9 @@ exports.getOrder = async (req, res) => {
 
 exports.cancelOrder = async (req, res) => {
   const order = await loadOwnOrder(req);
-  if (!order.userId.equals(req.user._id)) throw forbidden();
+  if (!ownsOrder(req, order)) throw forbidden();
   if (order.status !== 'pending_payment') throw conflict('Only unpaid orders can be cancelled online. Please contact us.');
-  const cancelled = await changeStatus(order, 'cancelled', { by: req.user._id, note: 'Cancelled by customer' });
+  const cancelled = await changeStatus(order, 'cancelled', { by: req.user?._id, note: 'Cancelled by customer' });
   res.json({ order: serializeOrder(cancelled) });
 };
 
@@ -112,11 +127,11 @@ const MAX_UNPAID_AGE_MS = 2 * 60 * 60 * 1000;
 exports.resumePayment = async (req, res) => {
   const order = await loadOwnOrder(req);
   // Only the customer pays; admins can view the order but not open payments on it.
-  if (!order.userId.equals(req.user._id)) throw forbidden();
+  if (!ownsOrder(req, order)) throw forbidden();
   if (order.status !== 'pending_payment') throw conflict('This order is not awaiting payment');
   if (order.reservationExpiresAt && order.reservationExpiresAt <= new Date()) throw conflict('This order has expired. Please check out again.');
   if ((order.payment.attempts || 0) >= MAX_PAYMENT_ATTEMPTS || Date.now() - order.createdAt.getTime() > MAX_UNPAID_AGE_MS) {
-    throw conflict('This order can no longer be paid. Please cancel it from your account and check out again.');
+    throw conflict('This order can no longer be paid. Please cancel it and check out again.');
   }
   const provider = getProvider();
   if (order.payment.provider === 'stripe' && order.payment.sessionId) {

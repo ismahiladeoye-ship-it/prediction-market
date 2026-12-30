@@ -2,6 +2,7 @@ const Order = require('../models/orderModel');
 const { stripeProvider } = require('../services/payments');
 const { klarnaMaxItemPrice } = require('../services/payments/methods');
 const { markOrderPaid } = require('../services/orders');
+const { ownsOrder } = require('../services/guests');
 const { getConfig, isLiveStripeKey } = require('../config/env');
 const { serializeOrder } = require('./orderController');
 const { notFound, forbidden, conflict, badRequest } = require('../utils/httpError');
@@ -49,7 +50,7 @@ exports.completeMockPayment = async (req, res) => {
   if (getConfig().PAYMENT_PROVIDER !== 'mock') throw notFound();
   const order = await Order.findById(req.params.orderId);
   if (!order) throw notFound('Order not found');
-  if (!order.userId.equals(req.user._id)) throw forbidden();
+  if (!ownsOrder(req, order)) throw forbidden();
   if (order.payment.provider !== 'mock') throw conflict('This order does not use the mock provider');
   const paid = await markOrderPaid(order._id, { reference: `mockpay_${order._id}`, amountTotal: order.amounts.totalCents });
   res.json({ order: serializeOrder(paid) });

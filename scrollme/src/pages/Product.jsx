@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import Navbar from '../components/Navbar';
 import { mobile, tablet } from '../responsive';
-import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import { useState } from 'react';
 import Footer from '../components/Footer';
@@ -22,6 +22,7 @@ import { placementLabel } from '../utils/taxonomy';
 import { imageSrc, fallbackTo, illustrativePhoto } from '../utils/imageFallback';
 import { shopPhotosFor } from '../utils/shopPhoto';
 import useProductSeo from '../utils/productSeo';
+import { trackStep } from '../utils/analytics';
 import { swatchBackground } from '../utils/colourSwatch';
 import SizeGuide from '../components/SizeGuide';
 import { HiOutlineArrowPath, HiOutlineCheckCircle, HiOutlineTruck } from 'react-icons/hi2';
@@ -41,8 +42,6 @@ const Product = () => {
   const toast = useToast();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
-  const isAuthenticated = useSelector((state) => state.user.isAuthenticated);
   const isProductInWishlist = useSelector((state) => state.wishlist.items.some((item) => item._id === productId));
 
   useEffect(() => {
@@ -62,6 +61,10 @@ const Product = () => {
     };
     fetchProduct();
   }, [productId]);
+
+  useEffect(() => {
+    if (product) trackStep('view_item', [product]);
+  }, [product]);
 
   // Search result title, description and Google's product details.
   const seoProduct = useMemo(
@@ -84,11 +87,6 @@ const Product = () => {
   const needsSize = Boolean(product?.sizes?.length);
 
   const addCurrentToCart = async () => {
-    if (!isAuthenticated) {
-      toast({ title: 'Please sign in to add items to your bag.', status: 'info', duration: 3000, isClosable: true });
-      navigate('/login', { state: { from: location } });
-      return false;
-    }
     if (needsSize && !size) {
       toast({ title: 'Please choose a size.', status: 'warning', duration: 3000, isClosable: true });
       return false;

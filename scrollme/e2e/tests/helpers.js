@@ -48,8 +48,10 @@ const login = async (page, { username, password, mfaSecret } = SEEDED) => {
   await expect(page).not.toHaveURL(/\/login$/);
 };
 
-// Signs an API request context in as the demo admin (password + code).
+// Signs an API request context in as the demo admin (password + code), unless it
+// already is: a second code can mean waiting 30 seconds for the next one.
 const apiLoginAdmin = async (request) => {
+  if ((await request.get('/api/admin/stats')).ok()) return;
   const res = await request.post('/api/auth/login', { data: { username: ADMIN.username, password: ADMIN.password } });
   expect((await res.json()).mfaRequired).toBe(true);
   await submitTotp(ADMIN.mfaSecret, async (code) => (await request.post('/api/auth/mfa/verify', { data: { code } })).ok());
@@ -96,24 +98,37 @@ const stockOf = async (request, productId) => {
 
 const MAIL_PORT = Number(process.env.E2E_MAIL_PORT || 8091);
 
-// The 6-digit code in the latest email to `to` whose subject matches `subject`
-// (stack.js keeps every email sent). Waits for the email to arrive.
-const emailedCode = async (request, to, subject) => {
-  let code;
+// The latest email to `to` whose subject matches `subject` (stack.js keeps
+// every email sent). Waits for it to arrive.
+const lastEmail = async (request, to, subject) => {
+  let message;
   await expect
     .poll(async () => {
       const messages = await (await request.get(`http://localhost:${MAIL_PORT}/?to=${encodeURIComponent(to)}`)).json();
-      code = messages
-        .filter((m) => subject.test(m.subject))
-        .pop()
-        ?.subject.match(/\d{6}/)?.[0];
-      return code;
+      message = messages.filter((m) => subject.test(m.subject)).pop();
+      return message;
     })
     .toBeTruthy();
-  return code;
+  return message;
 };
+// The 6-digit code in that email's subject.
+const emailedCode = async (request, to, subject) => (await lastEmail(request, to, subject)).subject.match(/\d{6}/)[0];
 
 // Matches the storefront's price format, e.g. £1,699.00.
 const money = (n) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-module.exports = { SEEDED, ADMIN, NEW_ADMIN, login, totpCode, emailedCode, chooseSize, findProduct, createProduct, stockOf, fillAddress, money };
+module.exports = {
+  SEEDED,
+  ADMIN,
+  NEW_ADMIN,
+  login,
+  totpCode,
+  lastEmail,
+  emailedCode,
+  chooseSize,
+  findProduct,
+  createProduct,
+  stockOf,
+  fillAddress,
+  money,
+};

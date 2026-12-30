@@ -44,6 +44,11 @@ const optionalAuth = async (req, res, next) => {
   }
 };
 
+// For the bag and checkout, which work with or without an account. A visitor
+// with no session cookie goes on as a guest. One whose session has run out gets
+// the usual 401, so the storefront renews it instead of showing a guest's bag.
+const shopper = (req, res, next) => (req.cookies?.[ACCESS_COOKIE] ? authMiddleware(req, res, next) : next());
+
 const requireRole =
   (...roles) =>
   (req, res, next) => {
@@ -70,6 +75,7 @@ const hasAdminAccess = (req) => Boolean(req.user?.isAdmin() && req.user.mfa?.ena
 module.exports = authMiddleware;
 module.exports.authMiddleware = authMiddleware;
 module.exports.optionalAuth = optionalAuth;
+module.exports.shopper = shopper;
 module.exports.requireRole = requireRole;
 module.exports.requireAdmin = requireAdmin;
 module.exports.hasAdminAccess = hasAdminAccess;

@@ -3,6 +3,7 @@ const User = require('../models/userModel');
 const { getConfig } = require('../config/env');
 const { REFRESH_COOKIE, setAuthCookies, clearAuthCookies, verifyRefreshToken, setMfaPendingCookie, clearMfaPendingCookie } = require('../services/tokens');
 const { issueCode, checkCode, sendCode, canEmailUnconfirmed } = require('../services/emailCodes');
+const { forgetGuestOrders } = require('../services/guests');
 const googleAuth = require('../services/googleAuth');
 const logger = require('../utils/logger');
 const { badRequest, unauthorized, conflict, HttpError } = require('../utils/httpError');
@@ -46,7 +47,7 @@ exports.register = async (req, res) => {
   }
 
   // Roles are never taken from the request body. With email sending set up, the
-  // address is confirmed with an emailed code before the first order.
+  // address is confirmed with an emailed code.
   const verificationRequired = getConfig().emailVerificationRequired;
   const user = await User.create({
     firstName,
@@ -87,12 +88,18 @@ exports.logOut = async (req, res) => {
   }
   clearAuthCookies(res);
   clearMfaPendingCookie(res);
+  // Orders placed here before signing in must not stay open to the next person.
+  forgetGuestOrders(res);
   res.status(200).json({ message: 'Logged out successfully' });
 };
 
 exports.refreshToken = async (req, res) => {
   const token = req.cookies?.[REFRESH_COOKIE];
-  if (!token) throw unauthorized('No refresh token provided');
+  if (!token) {
+    // An access cookie left on its own could never be renewed.
+    clearAuthCookies(res);
+    throw unauthorized('No refresh token provided');
+  }
   let decoded;
   try {
     decoded = verifyRefreshToken(token);

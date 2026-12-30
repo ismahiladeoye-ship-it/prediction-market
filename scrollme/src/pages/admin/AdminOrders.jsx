@@ -98,6 +98,7 @@ const OrderDrawer = ({ orderId, onClose, onChanged }) => {
               )}
               <Text>
                 <strong>{order.shippingAddress.fullName}</strong> · {order.email} · {order.shippingAddress.phone}
+                {order.guest ? ' · Guest (no account)' : ''}
               </Text>
               <Text>
                 {order.shippingAddress.line1}
@@ -258,6 +259,7 @@ const AdminOrders = () => {
                     {o.shippingAddress.fullName}
                     <Text fontSize='xs' color='gray.500'>
                       {o.email}
+                      {o.guest ? ' · Guest' : ''}
                     </Text>
                   </Td>
                   <Td isNumeric>{formatPrice(o.summary.total)}</Td>

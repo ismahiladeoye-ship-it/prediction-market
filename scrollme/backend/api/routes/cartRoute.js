@@ -1,15 +1,16 @@
 const express = require('express');
 const router = express.Router();
-const authMiddleware = require('../middleware/authMiddleware');
+const { shopper } = require('../middleware/authMiddleware');
+const { guestBagLimiter } = require('../middleware/rateLimit');
 const validate = require('../middleware/validate');
 const cartController = require('../controllers/cartController');
 const s = require('../validators/schemas');
 const { asyncHandler } = require('../utils/httpError');
 
-router.use(authMiddleware);
+router.use(shopper, asyncHandler(cartController.loadBag));
 
 router.get(['/', '/view'], asyncHandler(cartController.viewCart));
-router.post('/add', validate({ body: s.cartAdd }), asyncHandler(cartController.addToCart));
+router.post('/add', guestBagLimiter, validate({ body: s.cartAdd }), asyncHandler(cartController.addToCart));
 router.put('/update', validate({ body: s.cartUpdate }), asyncHandler(cartController.updateCartItem));
 router.delete('/delete', validate({ body: s.cartRemove }), asyncHandler(cartController.deleteCartItem));
 // Same as /delete without a request body: DELETE /api/cart/items/:productId?size=M

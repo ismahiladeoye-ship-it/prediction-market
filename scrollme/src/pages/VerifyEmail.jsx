@@ -101,8 +101,7 @@ const VerifyEmail = () => {
           {resendIn > 0 ? `Send a new code in ${resendIn}s` : 'Send a new code'}
         </TextButton>
         <Hint style={{ marginTop: 18 }}>
-          You can keep browsing and confirm later: <Link to={redirectTo}>skip for now</Link>. You will need to confirm before placing an
-          order.
+          You can keep shopping and confirm later: <Link to={redirectTo}>skip for now</Link>.
         </Hint>
       </Form>
     </AuthCard>

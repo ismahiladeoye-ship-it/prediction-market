@@ -1,6 +1,9 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { addToCartAPI, viewCartAPI, updateCartItemAPI, deleteCartItemAPI, clearCartAPI } from '../../services/cart/cartService';
 import { getErrorMessage } from '../../api/client';
+import { trackStep } from '../../utils/analytics';
+import { logOut } from './userSlice';
+import { clearWishlist } from './wishlistSlice';
 
 // The server owns the cart: every thunk stores the cart it returns, including
 // prices and totals, so the browser never computes money itself.
@@ -17,17 +20,59 @@ const initialState = {
   error: null,
 };
 
+// Remembers on this device that there is a bag to load next time, so visitors
+// without one make no request for it.
+const SAVED_BAG_KEY = 'gis-bag';
+export const hasSavedBag = () => {
+  try {
+    return localStorage.getItem(SAVED_BAG_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+};
+const rememberBag = (cart) => {
+  try {
+    if (cart.items?.length || cart.issues?.length) localStorage.setItem(SAVED_BAG_KEY, 'yes');
+    else localStorage.removeItem(SAVED_BAG_KEY);
+  } catch {
+    // Private browsing can block storage: the bag then loads when it is opened.
+  }
+  return cart;
+};
+
+// One bag request at a time: an older answer can never replace a newer one, and
+// a new visitor's first two items land in the same bag.
+let lastRequest = Promise.resolve();
+const inTurn = (call) => {
+  const request = lastRequest.then(call);
+  lastRequest = request.catch(() => {});
+  return request;
+};
+
 const thunk = (type, call) =>
-  createAsyncThunk(type, async (arg, { rejectWithValue }) => {
+  createAsyncThunk(type, async (arg, { dispatch, getState, rejectWithValue }) => {
+    const { isAuthenticated } = getState().user;
     try {
-      return await call(arg);
+      const cart = rememberBag(await inTurn(() => call(arg)));
+      if (isAuthenticated && cart.guest) {
+        // Signed out somewhere else, such as another tab: this page follows, so
+        // that checkout asks for an email address.
+        dispatch(logOut());
+        dispatch(clearWishlist());
+      }
+      return cart;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
   });
 
 export const viewCart = thunk('cart/viewCart', (delivery) => viewCartAPI(delivery));
-export const addToCart = thunk('cart/addToCart', ({ productId, quantity = 1, size = '' }) => addToCartAPI({ productId, quantity, size }));
+export const addToCart = thunk('cart/addToCart', async ({ productId, quantity = 1, size = '' }) => {
+  const cart = await addToCartAPI({ productId, quantity, size });
+  const line = cart.items?.find((item) => item.productId === productId && item.size === size);
+  if (line) trackStep('add_to_cart', [{ ...line, quantity }]);
+  return cart;
+});
 export const updateCartItem = thunk('cart/updateCartItem', ({ productId, quantity, size }) =>
   updateCartItemAPI({ productId, quantity, size })
 );

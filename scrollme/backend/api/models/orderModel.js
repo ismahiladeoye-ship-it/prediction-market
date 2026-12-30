@@ -43,10 +43,16 @@ const addressSchema = new Schema(
   { _id: false }
 );
 
+function needsAccount() {
+  return !this.guestKey;
+}
+
 const orderSchema = new Schema(
   {
     orderNumber: { type: String, required: true, unique: true },
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    // Either the customer's account or, for an order placed without one, the bag it came from.
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: [needsAccount, 'An order needs an account or a guest bag'], index: true },
+    guestKey: String,
     email: { type: String, required: true },
     items: { type: [orderItemSchema], validate: [(v) => v.length > 0, 'Order must contain items'] },
     shippingAddress: { type: addressSchema, required: true },

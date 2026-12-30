@@ -74,7 +74,7 @@ test.describe('accounts', () => {
     await page.getByRole('link', { name: 'skip for now' }).click();
     await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible();
     await page.goto('/account');
-    await expect(page.getByText('Please confirm your email address before placing an order')).toBeVisible();
+    await expect(page.getByText('Please confirm your email address.')).toBeVisible();
     await page.getByRole('link', { name: 'Enter the code' }).click();
     await expect(page.getByRole('heading', { name: 'CONFIRM YOUR EMAIL' })).toBeVisible();
   });
@@ -120,12 +120,12 @@ test.describe('accounts', () => {
   });
 
   test('returns to the requested page after signing in', async ({ page }) => {
-    await page.goto('/wishlist');
+    await page.goto('/account');
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel('Username or email').fill('johndoe');
     await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: 'LOGIN' }).click();
-    await expect(page).toHaveURL(/\/wishlist$/);
+    await expect(page).toHaveURL(/\/account$/);
   });
 
   test('guest wishlist is merged into the account on sign-in', async ({ page, request }) => {

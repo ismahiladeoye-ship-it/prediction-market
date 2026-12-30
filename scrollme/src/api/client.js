@@ -33,7 +33,9 @@ client.interceptors.response.use(
       await refreshing;
     } catch (refreshError) {
       onSessionExpired();
-      return Promise.reject(error);
+      // The server has now cleared the old session, so anything that works
+      // without an account (the bag, checkout) goes through as a guest.
+      return client(original);
     } finally {
       refreshing = null;
     }

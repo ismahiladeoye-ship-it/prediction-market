@@ -17,8 +17,8 @@ const Terms = () => {
 
       <h2>2. Your account</h2>
       <p>
-        You can shop with an account. Keep your password private and tell us if you think someone else has used your account. We may suspend
-        an account that is used to break these terms or the law.
+        You can order with or without an account. If you have one, keep your password private and tell us if you think someone else has used
+        it. We may suspend an account that is used to break these terms or the law.
       </p>
 
       <h2>3. Products</h2>

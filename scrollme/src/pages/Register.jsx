@@ -284,6 +284,7 @@ const Register = () => {
             )}
             {field('email', 'Email', 'For your order confirmations and password resets.', {
               type: 'email',
+              defaultValue: location.state?.email,
               autoComplete: 'email',
               autoCapitalize: 'none',
               autoCorrect: 'off',

@@ -131,7 +131,7 @@ Any other email service works through SMTP instead: add `SMTP_URL` in the form `
 | `MAIL_FROM` | e.g. `Get It Sourced <orders@your-domain.co.uk>`; the domain must be verified with the email service |
 | `NOTIFY_EMAIL` | optional: where new-order and contact-form alerts go. Defaults to the contact email in *Shop details*. |
 
-Once email is set up, new accounts must confirm their email address with a 6-digit code before they can place an order (accounts made before then, and Google sign-ins, count as confirmed). To change that, add `EMAIL_VERIFICATION` = `off` (never ask) or `on` (always ask); the default, `auto`, asks only when email is set up.
+Once email is set up, new accounts are asked to confirm their email address with a 6-digit code (accounts made before then, and Google sign-ins, count as confirmed). They can order without doing so, with the same 10-item limit as someone who checks out without an account. To change that, add `EMAIL_VERIFICATION` = `off` (never ask) or `on` (always ask); the default, `auto`, asks only when email is set up.
 
 If emails don't arrive, check the logs (**Vercel → Logs**, search `failed`). `Missing credentials` means the key is missing from `SMTP_URL`; `RESEND_API_KEY` avoids that.
 
@@ -161,3 +161,4 @@ Test it: create an account (the code should arrive within a minute; check spam t
 - **Backups**: the free Atlas tier has no automatic backups. Upgrade the cluster to a tier with backups once you have orders, or run `scripts/backup.sh` regularly from a computer ([OPERATIONS.md](OPERATIONS.md#backups)). Photos stay in the Blob store until deleted.
 - **Settings that keep their defaults unless you add them**: delivery £3.99, free from £100 (`SHIPPING_STANDARD`, `FREE_SHIPPING_THRESHOLD`, `SHIPPING_EXPRESS`), prices include VAT (`TAX_RATE=0`), UK delivery only (`SHIP_TO_COUNTRIES=GB`). The full list is in [DEPLOYMENT.md](DEPLOYMENT.md#2-environment-variables) and `backend/.env.example`.
 - **Google sign-in** is off unless the `REACT_APP_FIREBASE_*` and `FIREBASE_PROJECT_ID` variables are set.
+- **Google Analytics** is off unless `REACT_APP_GA_ID` is set (the "G-…" Measurement ID, which is not a secret); redeploy after adding it. It loads only after Accept on the cookie notice, never on `/admin`, and counts pages plus four shopping steps: product seen, added to bag, checkout started, order paid. No names, emails, addresses or phone numbers are sent.

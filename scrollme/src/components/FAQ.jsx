@@ -31,7 +31,12 @@ const faqData = (shop) => [
   {
     question: 'How do I track my order?',
     answer:
-      "We email you when your order is on its way, with a tracking number. You can also sign in and open 'Account': your order history lists every order; open one to see its status, tracking number and full history.",
+      "We email you when your order is on its way, with a tracking number. The link in your order email opens your order at any time, with its status, tracking number and full history. If you have an account, sign in and open 'Account' to see every order you've placed.",
+  },
+  {
+    question: 'Do I need an account to buy?',
+    answer:
+      'No. Add what you want to your bag, enter your email address and delivery address, and pay. An account just keeps all your orders in one place.',
   },
   {
     question: 'What payment methods are accepted?',

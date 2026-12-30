@@ -19,6 +19,14 @@ const renderAt = (route, preloadedState) =>
         }
       />
       <Route
+        path='/checkout'
+        element={
+          <ProtectedRoute guests>
+            <p>checkout page</p>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path='/admin'
         element={
           <ProtectedRoute adminOnly>
@@ -31,7 +39,7 @@ const renderAt = (route, preloadedState) =>
   );
 
 describe('ProtectedRoute', () => {
-  it('sends guests to the login page', () => {
+  it('sends visitors without an account to the login page', () => {
     renderAt('/cart');
     expect(screen.getByText('login page')).toBeInTheDocument();
   });
@@ -49,6 +57,16 @@ describe('ProtectedRoute', () => {
   it('lets admins in', () => {
     renderAt('/admin', user({ roles: ['admin'] }));
     expect(screen.getByText('admin page')).toBeInTheDocument();
+  });
+
+  it('opens a page marked for guests without an account, once any session is checked', () => {
+    renderAt('/checkout');
+    expect(screen.getByText('checkout page')).toBeInTheDocument();
+  });
+
+  it('waits for the session check on pages open to guests too', () => {
+    renderAt('/checkout', user({ authChecked: false }));
+    expect(screen.queryByText('checkout page')).not.toBeInTheDocument();
   });
 
   it('waits for the session check before deciding', () => {

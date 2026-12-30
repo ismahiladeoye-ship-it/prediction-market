@@ -33,6 +33,8 @@ const theme = extendTheme({
     Button: {
       baseStyle: { borderRadius: 'full', fontWeight: 600 },
     },
+    // Message boxes are pale on every page, so their text is always dark.
+    Alert: { variants: { subtle: { container: { color: '#0d0d0d' } } } },
     // Pop-ups open outside the page, so they take the store's colours directly.
     Modal: { baseStyle: { dialog: { bg: 'var(--surface)', color: 'var(--ink)' } } },
     Drawer: { baseStyle: { dialog: { bg: 'var(--surface)', color: 'var(--ink)' } } },

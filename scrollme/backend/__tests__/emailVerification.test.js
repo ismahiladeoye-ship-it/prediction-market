@@ -30,7 +30,7 @@ describe('confirming a new account email with a 6-digit code', () => {
     mailSpy.mockRestore();
   });
 
-  it('emails a code at sign-up, blocks orders until it is entered, then confirms the address', async () => {
+  it('emails a code at sign-up, takes small orders meanwhile, then confirms the address', async () => {
     const agent = request.agent(ctx.app);
     const reg = await agent.post('/api/auth/register').send(newCustomer(1));
     expect(reg.status).toBe(201);
@@ -38,12 +38,14 @@ describe('confirming a new account email with a 6-digit code', () => {
     const first = await emailedCode(mailSpy, 'grace1@example.com');
     expect(mailSpy.mock.calls[0][0].subject).toBe(`${first} is your Get It Sourced confirmation code`);
 
-    // Signed in, but no orders until the address is confirmed.
-    const product = await createProduct();
-    await agent.post('/api/cart/add').send({ productId: product.id, quantity: 1, size: 'M' });
+    // Until then the account can order what a guest can: up to 10 items at a time.
+    const product = await createProduct({ stock: 20 });
+    for (const size of ['S', 'M']) await agent.post('/api/cart/add').send({ productId: product.id, quantity: 5, size });
+    expect((await agent.post('/api/orders').send({ shippingAddress: address })).status).toBe(201);
+    await agent.post('/api/cart/add').send({ productId: product.id, quantity: 1, size: 'L' });
     const blocked = await agent.post('/api/orders').send({ shippingAddress: address });
-    expect(blocked.status).toBe(403);
-    expect(blocked.body.reason).toBe('EMAIL_UNVERIFIED');
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.message).toMatch(/confirmed email address/);
 
     expect((await agent.post('/api/auth/verify-email').send({ code: first === '000000' ? '111111' : '000000' })).status).toBe(400);
     // A new code replaces the old one.

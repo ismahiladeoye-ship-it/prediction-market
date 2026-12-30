@@ -24,8 +24,9 @@ const Privacy = () => {
       <h2>What we collect and why</h2>
       <ul>
         <li>
-          <strong>Your account:</strong> your name, username, email address and password (stored only in scrambled, hashed form). We use
-          these to run your account. If you sign in with Google, Google gives us your name and email address.
+          <strong>Your account, if you create one:</strong> your name, username, email address and password (stored only in scrambled,
+          hashed form). We use these to run your account. If you sign in with Google, Google gives us your name and email address. You
+          don&apos;t need an account to order.
         </li>
         <li>
           <strong>Your orders:</strong> what you bought, the delivery name, address and phone number, your email address, and the payment
@@ -71,8 +72,10 @@ const Privacy = () => {
           </p>
           <p>
             <strong>Google Analytics</strong> (only with your consent): the <strong>_ga</strong> and <strong>_ga_…</strong> cookies count
-            visits and show us which pages people use, so we can improve the shop. They last up to 2 years. Google receives your IP address
-            and browser details to do this and may process them outside the UK; it does not keep IP addresses in Google Analytics.{' '}
+            visits and show us which pages people use and which products they look at, add to their bag and buy, so we can improve the shop.
+            We don&apos;t send Google your name, email address, phone number or postal address. The cookies last up to 2 years. Google
+            receives your IP address and browser details to do this and may process them outside the UK; it does not keep IP addresses in
+            Google Analytics.{' '}
             <button type='button' className='link-button' onClick={openCookieSettings}>
               Change your cookie choice
             </button>
@@ -87,15 +90,20 @@ const Privacy = () => {
       )}
       <ul>
         <li>
-          <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in (for 15 minutes and 7 days, renewed while you
-          use the site).
+          <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in, for 7 days, renewed while you use the site.
+        </li>
+        <li>
+          <strong>guestBag</strong>: remembers your bag when you shop without an account, for 30 days after you last change it.
+        </li>
+        <li>
+          <strong>guestOrders</strong>: lets this device open orders you placed without an account, for 7 days.
         </li>
         <li>
           <strong>mfaPending</strong>: for shop staff only, remembers a sign-in for 5 minutes while they enter their two-step code.
         </li>
         <li>
-          Your browser&apos;s local storage keeps your wishlist and basic profile (your name, email address and whether you are signed in)
-          so pages load straight away, and your cookie choice.
+          Your browser&apos;s local storage keeps your wishlist, whether you have a bag, and your basic profile (your name, email address
+          and whether you are signed in) so pages load straight away, and your cookie choice.
         </li>
       </ul>
       <p>Stripe&apos;s payment page sets its own cookies, described in Stripe&apos;s privacy policy.</p>
@@ -122,6 +130,7 @@ const Privacy = () => {
       <h2>How long we keep it</h2>
       <ul>
         <li>Your account: until you ask us to close it.</li>
+        <li>A bag without an account: 30 days after you last change it.</li>
         <li>Order records: six years after the order, as tax law requires.</li>
         <li>Messages: until your enquiry is dealt with and for up to two years afterwards, in case you get back in touch.</li>
         <li>Newsletter: until you unsubscribe.</li>
