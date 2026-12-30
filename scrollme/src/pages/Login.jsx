@@ -268,6 +268,7 @@ const Login = () => {
         </div>
         <br />
         <Title>SIGN IN</Title>
+        {from?.pathname === '/account' && <Hint>Ordered without an account? Open the link in your order email to see your order.</Hint>}
         <Form onSubmit={(e) => handleSubmit(e)}>
           <Label htmlFor='login-username'>Username or email</Label>
           <Input

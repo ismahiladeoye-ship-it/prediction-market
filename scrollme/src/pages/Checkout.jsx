@@ -1,11 +1,12 @@
 import styled from 'styled-components';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Spinner, useToast } from '@chakra-ui/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import OrderSummary from '../components/OrderSummary';
+import SignInToSeeBag from '../components/auth/SignInToSeeBag';
 import { viewCart } from '../store/slices/cartSlice';
 import { placeOrderAPI } from '../services/orders/orderService';
 import { getErrorMessage } from '../api/client';
@@ -14,19 +15,22 @@ import { imageSrc, fallbackTo } from '../utils/imageFallback';
 import { countryName } from '../utils/countries';
 import PaymentMethodSheet, { isMethodSupported } from '../components/payment/PaymentMethodSheet';
 import { MethodLogo } from '../components/payment/PaymentLogos';
-import ConfirmEmailNotice from '../components/auth/ConfirmEmailNotice';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { FaChevronRight, FaLock } from 'react-icons/fa';
 import { PAYMENT_METHOD_LABELS } from '../utils/format';
 import { unavailableMethods } from '../utils/paymentMethods';
+import { suggestEmail } from '../utils/emailHint';
 
 const EMPTY_ADDRESS = { fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'GB' };
 const DEFAULT_COUNTRIES = ['GB'];
 const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i;
 
-// Mirrors the API's checks so mistakes are shown before submitting.
-const validate = (a, countries) => {
+// Mirrors the API's checks so mistakes are shown before submitting. `email` is
+// asked only of shoppers without an account.
+const validate = (a, countries, email) => {
   const errors = {};
+  if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
+    errors.email = 'Enter your email address, e.g. name@example.com';
   if (a.fullName.trim().length < 2) errors.fullName = 'Full name is required';
   if (!/^\+?[0-9 ()-]{7,20}$/.test(a.phone.trim())) errors.phone = 'Enter a valid phone number';
   if (a.line1.trim().length < 3) errors.line1 = 'Address line 1 is required';
@@ -41,9 +45,13 @@ const validate = (a, countries) => {
 const Checkout = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const user = useSelector((state) => state.user);
   const cart = useSelector((state) => state.cart);
+  const guest = !user.isAuthenticated;
+  const [email, setEmail] = useState('');
+  const [emailSuggestion, setEmailSuggestion] = useState(null);
   const [address, setAddress] = useState({ ...EMPTY_ADDRESS, fullName: user.name || '' });
   const [deliveryMethod, setDeliveryMethod] = useState('standard');
   const [errors, setErrors] = useState({});
@@ -84,10 +92,16 @@ const Checkout = () => {
     setErrors((errs) => ({ ...errs, [field]: undefined }));
   };
 
+  const changeEmail = (value) => {
+    setEmail(value);
+    setEmailSuggestion(null);
+    setErrors((errs) => ({ ...errs, email: undefined }));
+  };
+
   // Step 1: check the address, then ask how the shopper wants to pay.
   const handleSubmit = (e) => {
     e.preventDefault();
-    const found = validate(address, countries);
+    const found = validate(address, countries, guest ? email : undefined);
     setErrors(found);
     if (Object.keys(found).length) {
       document.getElementById(`checkout-${Object.keys(found)[0]}`)?.focus();
@@ -100,18 +114,20 @@ const Checkout = () => {
   const placeOrder = async () => {
     setSubmitting(true);
     try {
-      const { checkoutUrl, order } = await placeOrderAPI({ shippingAddress: address, deliveryMethod, paymentMethod });
+      const { checkoutUrl, order } = await placeOrderAPI({
+        email: guest ? email.trim() : undefined,
+        shippingAddress: address,
+        deliveryMethod,
+        paymentMethod,
+      });
       if (checkoutUrl) {
         // Hosted payment page (Stripe Checkout in test mode, or the local mock).
         window.location.assign(checkoutUrl);
       } else {
-        navigate(`/orders/${order.id}`);
+        // They had already paid for these items (say, in another tab).
+        navigate(`/orders/${order.id}?checkout=success`);
       }
     } catch (error) {
-      if (error.response?.data?.reason === 'EMAIL_UNVERIFIED') {
-        navigate('/verify-email', { state: { from: { pathname: '/checkout' } } });
-        return;
-      }
       const details = error.response?.data?.details;
       if (Array.isArray(details)) {
         const fieldErrors = {};
@@ -143,6 +159,7 @@ const Checkout = () => {
           <EmptyState>
             Your bag is empty. <Link to='/products'>Continue shopping</Link>
           </EmptyState>
+          {guest && <SignInToSeeBag />}
         </Wrapper>
         <Footer />
       </Container>
@@ -170,9 +187,49 @@ const Checkout = () => {
       <Navbar />
       <Wrapper>
         <Title>CHECKOUT</Title>
-        <ConfirmEmailNotice />
         <Bottom as='form' onSubmit={handleSubmit} noValidate>
           <Info>
+            <EmailHeading>
+              <SectionTitle>Your email</SectionTitle>
+              {guest && (
+                <span>
+                  Have an account?{' '}
+                  <Link to='/login' state={{ from: location }}>
+                    Sign in
+                  </Link>
+                </span>
+              )}
+            </EmailHeading>
+            {guest ? (
+              <>
+                {field('email', 'Email address', {
+                  value: email,
+                  onChange: (e) => changeEmail(e.target.value),
+                  onBlur: () => setEmailSuggestion(suggestEmail(email)),
+                  type: 'email',
+                  autoComplete: 'email',
+                  autoCapitalize: 'none',
+                  autoCorrect: 'off',
+                  spellCheck: false,
+                  maxLength: 254,
+                })}
+                {emailSuggestion && (
+                  <EmailSuggestion role='status'>
+                    Did you mean{' '}
+                    <button type='button' onClick={() => changeEmail(emailSuggestion)}>
+                      {emailSuggestion}
+                    </button>
+                    ?
+                  </EmailSuggestion>
+                )}
+                <EmailNote>We&apos;ll send your confirmation and tracking here. No account needed.</EmailNote>
+              </>
+            ) : (
+              <EmailNote>
+                We&apos;ll send your confirmation and tracking to <strong>{user.email}</strong>.
+              </EmailNote>
+            )}
+
             <SectionTitle>Delivery address</SectionTitle>
             <Grid>
               {field('fullName', 'Full name', { autoComplete: 'name', maxLength: 100 })}
@@ -338,6 +395,38 @@ const SectionTitle = styled.h2`
   font-size: 18px;
   font-weight: 600;
   margin: 20px 0 12px;
+`;
+
+const EmailHeading = styled.div`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  a {
+    font-weight: 600;
+    text-decoration: underline;
+  }
+`;
+
+const EmailNote = styled.p`
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  strong {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+`;
+
+const EmailSuggestion = styled.p`
+  margin-top: 6px;
+  font-size: 14px;
+  button {
+    font-weight: 600;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const Grid = styled.div`

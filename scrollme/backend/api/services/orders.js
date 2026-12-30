@@ -1,11 +1,12 @@
 const crypto = require('node:crypto');
 const Order = require('../models/orderModel');
-const Cart = require('../models/cartModel');
+const GuestCart = require('../models/guestCartModel');
 const User = require('../models/userModel');
 const { getConfig } = require('../config/env');
 const { buildCartView } = require('../controllers/cartController');
 const { computeTotals, deliveryMethods } = require('./pricing');
 const { reserveStock, releaseStock } = require('./inventory');
+const { findBag } = require('./guests');
 const { getProvider } = require('./payments');
 const { checkPaymentMethod } = require('./payments/methods');
 const { badRequest, conflict, HttpError } = require('../utils/httpError');
@@ -16,26 +17,33 @@ const { notifyOrderPaid, notifyOrderStatus } = require('./notifications');
 // Order numbers look like GIS-MH3K2Q1A-4F2C9B (Get It Sourced).
 const newOrderNumber = () => `GIS-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-// Creates an order from the shopper's server-side cart, reserves its stock and
-// opens a payment session. Nothing the client sends is used for prices.
-// Unpaid orders hold stock, so one account cannot tie up more than this many at once.
-const MAX_UNPAID_ORDERS = 3;
+// Unpaid orders hold stock, and anyone can start again as a new guest, so an
+// order placed without a confirmed account may hold only this many items.
+const MAX_ITEMS_UNCONFIRMED = 10;
 
-// One checkout at a time per account, so the unpaid-orders limit cannot be got
-// round by sending many checkouts at once. The lock lapses on its own after a
-// minute in case a request dies part-way.
+// One checkout at a time per shopper, so sending many at once cannot hold stock
+// many times over. The lock lapses on its own after a minute in case a request
+// dies part-way.
 const CHECKOUT_LOCK_MS = 60 * 1000;
-const lockCheckout = async (userId) => {
+const lockOf = ({ userId, guestKey }) => (userId ? [User, { _id: userId }] : [GuestCart, { key: guestKey }]);
+const lockCheckout = async (shopper) => {
+  const [model, filter] = lockOf(shopper);
   const now = new Date();
-  const locked = await User.updateOne(
-    { _id: userId, checkoutLockUntil: { $not: { $gt: now } } },
+  const locked = await model.updateOne(
+    { ...filter, checkoutLockUntil: { $not: { $gt: now } } },
     { $set: { checkoutLockUntil: new Date(now.getTime() + CHECKOUT_LOCK_MS) } }
   );
-  if (locked.modifiedCount !== 1) throw conflict('Your order is already being placed. Please wait a moment and check your account.');
+  if (locked.modifiedCount !== 1) throw conflict('Your order is already being placed. Please wait a moment.');
 };
-const unlockCheckout = (userId) => User.updateOne({ _id: userId }, { $unset: { checkoutLockUntil: 1 } });
+const unlockCheckout = async (shopper) => {
+  const [model, filter] = lockOf(shopper);
+  await model.updateOne(filter, { $unset: { checkoutLockUntil: 1 } });
+};
 
-const createOrderFromCart = async (user, { shippingAddress, deliveryMethod, paymentMethod = 'card' }) => {
+// Creates an order from the shopper's server-side cart, reserves its stock and
+// opens a payment session. Nothing the client sends is used for prices.
+// `shopper` is { userId or guestKey, email, confirmed }.
+const createOrderFromCart = async (shopper, { shippingAddress, deliveryMethod, paymentMethod = 'card' }) => {
   const config = getConfig();
   checkPaymentMethod(paymentMethod);
   if (!deliveryMethods().includes(deliveryMethod)) {
@@ -45,23 +53,46 @@ const createOrderFromCart = async (user, { shippingAddress, deliveryMethod, paym
     const message = config.shipToCountries.join() === 'GB' ? 'We deliver to UK addresses only' : 'We do not deliver to that country';
     throw badRequest(message, [{ field: 'shippingAddress.country', message }]);
   }
-  await lockCheckout(user._id);
+  // Checked before the lock, which a guest without a bag has nowhere to keep.
+  if (!(await findBag(shopper))?.items.length) throw badRequest('Your cart is empty');
+  await lockCheckout(shopper);
   try {
-    return await placeOrder(user, { shippingAddress, deliveryMethod, paymentMethod });
+    return await placeOrder(shopper, { shippingAddress, deliveryMethod, paymentMethod });
   } finally {
-    await unlockCheckout(user._id);
+    await unlockCheckout(shopper);
   }
 };
 
-const placeOrder = async (user, { shippingAddress, deliveryMethod, paymentMethod }) => {
-  const config = getConfig();
-  if ((await Order.countDocuments({ userId: user._id, status: 'pending_payment' })) >= MAX_UNPAID_ORDERS) {
-    throw conflict('You already have unpaid orders. Pay for or cancel one in your account before placing another.');
+// Someone who comes back from the payment page and checks out again is still
+// buying the same things, so the new order replaces the one they left unpaid.
+// Without this, their own unpaid order could make the last one look sold out.
+// Returns that order instead if it turns out to have been paid for.
+const replaceUnpaidOrder = async ({ userId, guestKey }) => {
+  const provider = getProvider();
+  const unpaid = await Order.find({ ...(userId ? { userId } : { guestKey }), status: 'pending_payment' });
+  for (const order of unpaid) {
+    if (order.payment.sessionId && provider.expireSession) {
+      // Closed before looking, so it cannot be paid just after.
+      await provider.expireSession(order.payment.sessionId);
+      const status = await provider.getSessionStatus(order.payment.sessionId);
+      if (status.paid) return markOrderPaid(order._id, status);
+    }
+    await changeStatus(order, 'cancelled', { by: userId, note: 'Replaced by a newer checkout' });
   }
-  const cart = await Cart.findOne({ userId: user._id });
-  const view = await buildCartView(cart, deliveryMethod);
+  return null;
+};
+
+const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMethod }) => {
+  const config = getConfig();
+  const { userId, guestKey, email, confirmed } = shopper;
+  const alreadyPaid = await replaceUnpaidOrder(shopper);
+  if (alreadyPaid) return { order: alreadyPaid, checkoutUrl: null };
+  const view = await buildCartView(await findBag(shopper), deliveryMethod);
   if (!view.lines.length) throw badRequest('Your cart is empty');
   if (view.issues.length) throw conflict(view.issues[0].message, view.issues);
+  if (!confirmed && view.totalQuantity > MAX_ITEMS_UNCONFIRMED) {
+    throw conflict(`Orders of more than ${MAX_ITEMS_UNCONFIRMED} items need an account with a confirmed email address. Please take some out, or sign in.`);
+  }
 
   const items = view.lines.map((l) => ({
     productId: l.productId,
@@ -83,15 +114,16 @@ const placeOrder = async (user, { shippingAddress, deliveryMethod, paymentMethod
   try {
     order = await Order.create({
       orderNumber: newOrderNumber(),
-      userId: user._id,
-      email: user.email,
+      userId,
+      guestKey: userId ? undefined : guestKey,
+      email,
       items,
       shippingAddress,
       deliveryMethod,
       currency: config.CURRENCY,
       amounts,
       status: 'pending_payment',
-      statusHistory: [{ status: 'pending_payment', by: user._id }],
+      statusHistory: [{ status: 'pending_payment', by: userId }],
       stockReserved: true,
       reservationExpiresAt: new Date(Date.now() + config.RESERVATION_MINUTES * 60 * 1000),
       payment: { provider: provider.name, method: paymentMethod, status: 'pending' },
@@ -112,14 +144,14 @@ const placeOrder = async (user, { shippingAddress, deliveryMethod, paymentMethod
         }
       );
     }
-    logger.error('checkout_failed', { err, userId: String(user._id) });
+    logger.error('checkout_failed', { err, userId: userId ? String(userId) : 'guest' });
     if (err instanceof HttpError) throw err;
     throw new HttpError(502, 'We could not start the payment. Please try again.');
   }
 };
 
 const removePurchasedFromCart = async (order) => {
-  const cart = await Cart.findOne({ userId: order.userId });
+  const cart = await findBag(order);
   if (!cart) return;
   cart.items = cart.items.filter((i) => !order.items.some((o) => o.productId.equals(i.productId) && (o.size || '') === (i.size || '')));
   await cart.save();

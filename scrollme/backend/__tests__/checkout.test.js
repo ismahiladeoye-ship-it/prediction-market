@@ -238,18 +238,23 @@ describe('checkout (mock provider)', () => {
     expect((await other.agent.post(`/api/orders/${body.order.id}/cancel`)).status).toBe(404);
     expect((await other.agent.post(`/api/payments/mock/${body.order.id}/complete`)).status).toBe(403);
     expect((await other.agent.get('/api/orders')).body.orders).toHaveLength(0);
-    expect((await request(ctx.app).get(`/api/orders/${body.order.id}`)).status).toBe(401);
+    expect((await request(ctx.app).get(`/api/orders/${body.order.id}`)).status).toBe(404);
   });
 
-  it('limits how many unpaid orders (and so reserved stock) one account can hold', async () => {
-    const product = await createProduct({ sizes: [], stock: 20 });
+  it('replaces the order an account left unpaid, so it never holds stock twice', async () => {
+    const product = await createProduct({ sizes: [], stock: 3 });
     const { agent } = await signedInAgent(ctx.app);
     await fillCart(agent, product, 2);
-    for (let i = 0; i < 3; i += 1) expect((await agent.post('/api/orders').send({ shippingAddress: address })).status).toBe(201);
-    const fourth = await agent.post('/api/orders').send({ shippingAddress: address });
-    expect(fourth.status).toBe(409);
-    expect(fourth.body.message).toMatch(/unpaid orders/);
-    expect((await Product.findById(product.id)).stock).toBe(14);
+    const first = await agent.post('/api/orders').send({ shippingAddress: address });
+    // Only one is left on the shelf, but the two they are holding are their own.
+    const second = await agent.post('/api/orders').send({ shippingAddress: address });
+    expect(second.status).toBe(201);
+    expect((await Product.findById(product.id)).stock).toBe(1);
+    const { orders } = (await agent.get('/api/orders')).body;
+    expect(orders.map((o) => [o.id, o.status])).toEqual([
+      [second.body.order.id, 'pending_payment'],
+      [first.body.order.id, 'cancelled'],
+    ]);
   });
 
   it('lets only the customer open a payment for their order', async () => {
@@ -319,17 +324,15 @@ describe('checkout under bursts of requests', () => {
     expect((await Product.findById(product.id)).stock).toBe(5);
   });
 
-  it('places one checkout at a time, so a burst cannot get past the unpaid-orders limit', async () => {
+  it('places one checkout at a time, so a burst cannot hold stock many times over', async () => {
     const product = await createProduct({ sizes: [], stock: 20 });
     const { agent, user } = await signedInAgent(ctx.app);
     await fillCart(agent, product, 1);
     const results = await Promise.all(Array.from({ length: 10 }, () => agent.post('/api/orders').send({ shippingAddress: address })));
-    const placed = results.filter((r) => r.status === 201).length;
-    expect(placed).toBeGreaterThanOrEqual(1);
-    expect(placed).toBeLessThanOrEqual(3);
-    expect(results.filter((r) => r.status !== 201).every((r) => r.status === 409)).toBe(true);
-    expect(await Order.countDocuments({ userId: user._id, status: 'pending_payment' })).toBe(placed);
-    expect((await Product.findById(product.id)).stock).toBe(20 - placed);
+    expect(results.some((r) => r.status === 201)).toBe(true);
+    expect(results.every((r) => [201, 409].includes(r.status))).toBe(true);
+    expect(await Order.countDocuments({ userId: user._id, status: 'pending_payment' })).toBe(1);
+    expect((await Product.findById(product.id)).stock).toBe(19);
     // The lock is let go afterwards.
     expect((await User.findById(user._id).select('+checkoutLockUntil')).checkoutLockUntil).toBeUndefined();
   });
@@ -548,6 +551,39 @@ describe('checkout (Stripe provider, test mode)', () => {
     // Stripe requires at least 30 minutes.
     expect(params.expires_at - Math.floor(Date.now() / 1000)).toBeGreaterThanOrEqual(30 * 60);
     expect((await Order.findById(order.id)).payment.sessionId).toBe('cs_test_new');
+  });
+
+  it('closes the old payment page when the shopper checks out again', async () => {
+    const { agent, order } = await placeOrder();
+    const again = await agent.post('/api/orders').send({ shippingAddress: address });
+    expect(again.status).toBe(201);
+    expect(again.body.checkoutUrl).toMatch(/cs_test_2$/);
+    expect((await agent.get(`/api/orders/${order.id}`)).body.order.status).toBe('cancelled');
+  });
+
+  it('never charges twice: checking out again after paying goes to the paid order', async () => {
+    const { agent, order } = await placeOrder();
+    const sessions = {
+      create: jest.fn(),
+      // Stripe refuses to close a page that has been paid.
+      expire: jest.fn(async () => {
+        throw new Error('Only Checkout Sessions with a status in ["open"] can be expired.');
+      }),
+      retrieve: jest.fn(async (id) => ({
+        id,
+        payment_status: 'paid',
+        status: 'complete',
+        payment_intent: 'pi_1',
+        amount_total: Math.round(order.summary.total * 100),
+      })),
+    };
+    stripeProvider.setClient({ checkout: { sessions } });
+    const again = await agent.post('/api/orders').send({ shippingAddress: address });
+    expect(again.status).toBe(201);
+    expect(again.body.checkoutUrl).toBeNull();
+    expect(again.body.order).toMatchObject({ id: order.id, status: 'paid', needsAttention: false });
+    expect(sessions.create).not.toHaveBeenCalled();
+    expect((await agent.get('/api/cart')).body.items).toEqual([]);
   });
 
   it('lets the shopper switch method when resuming payment', async () => {

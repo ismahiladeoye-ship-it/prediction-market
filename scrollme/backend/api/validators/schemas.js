@@ -154,6 +154,8 @@ const address = z
 const paymentMethod = z.enum(['apple_pay', 'google_pay', 'card', 'paypal', 'klarna'], { message: 'Choose a payment method' });
 
 const checkout = z.object({
+  // Needed from shoppers without an account; accounts use their own address.
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254, 'That email address is too long').optional(),
   shippingAddress: address,
   deliveryMethod: z.enum(['standard', 'express']).default('standard'),
   paymentMethod: paymentMethod.default('card'),

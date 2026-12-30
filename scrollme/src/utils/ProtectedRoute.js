@@ -3,7 +3,9 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { Box, Spinner } from '@chakra-ui/react';
 import { selectIsAdmin } from '../store/slices/userSlice';
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
+// Waits for a signed-in shopper's session to be confirmed, then sends anyone
+// without an account to sign in, unless the page is open to `guests`.
+const ProtectedRoute = ({ children, adminOnly = false, guests = false }) => {
   const { isAuthenticated, authChecked } = useSelector((state) => state.user);
   const isAdmin = useSelector(selectIsAdmin);
   const location = useLocation();
@@ -15,7 +17,7 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
       </Box>
     );
   }
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !guests) {
     return <Navigate to='/login' state={{ from: location }} replace />;
   }
   if (adminOnly && !isAdmin) {

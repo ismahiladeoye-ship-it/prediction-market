@@ -43,7 +43,9 @@ const LazyPrivacy = lazy(() => import('./pages/legal/Privacy'));
 const LazyReturns = lazy(() => import('./pages/legal/Returns'));
 const LazyDelivery = lazy(() => import('./pages/legal/Delivery'));
 
-const protect = (element, adminOnly = false) => <ProtectedRoute adminOnly={adminOnly}>{element}</ProtectedRoute>;
+const protect = (element, options) => <ProtectedRoute {...options}>{element}</ProtectedRoute>;
+// Pages for everyone: buying needs no account.
+const open = (element) => protect(element, { guests: true });
 
 const NotFound = () => (
   <div style={{ padding: '60px 20px', textAlign: 'center' }}>
@@ -63,13 +65,13 @@ function App() {
       <Suspense fallback='Loading...'>
         <Routes>
           <Route path='/' element={<Home />} />
-          <Route path='/cart' element={protect(<Cart />)} />
-          <Route path='/wishlist' element={protect(<Wishlist />)} />
-          <Route path='/checkout' element={protect(<LazyCheckout />)} />
-          <Route path='/checkout/mock' element={protect(<LazyMockPayment />)} />
+          <Route path='/cart' element={open(<Cart />)} />
+          <Route path='/wishlist' element={open(<Wishlist />)} />
+          <Route path='/checkout' element={open(<LazyCheckout />)} />
+          <Route path='/checkout/mock' element={open(<LazyMockPayment />)} />
           <Route path='/account' element={protect(<LazyAccount />)} />
-          <Route path='/orders/:orderId' element={protect(<LazyOrderDetail />)} />
-          <Route path='/admin' element={protect(<LazyAdminLayout />, true)}>
+          <Route path='/orders/:orderId' element={open(<LazyOrderDetail />)} />
+          <Route path='/admin' element={protect(<LazyAdminLayout />, { adminOnly: true })}>
             <Route index element={<LazyAdminDashboard />} />
             <Route path='products' element={<LazyAdminProducts />} />
             <Route path='orders' element={<LazyAdminOrders />} />

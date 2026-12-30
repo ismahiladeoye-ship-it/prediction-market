@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { addWishlistAPI, getWishlistAPI, mergeWishlistAPI, removeWishlistAPI } from '../../services/wishlist/wishlistService';
+import { getProductByIdAPI } from '../../services/products/productService';
 import { getErrorMessage } from '../../api/client';
 
 // Guests keep a wishlist in this browser; once signed in, the account's
@@ -30,10 +31,21 @@ const withRollback = (type, call) =>
     }
   });
 
-export const fetchWishlist = withRollback('wishlist/fetch', () => getWishlistAPI());
+const fetchWishlist = withRollback('wishlist/fetch', () => getWishlistAPI());
 export const syncWishlistAfterLogin = withRollback('wishlist/sync', (localIds) =>
   localIds.length ? mergeWishlistAPI(localIds) : getWishlistAPI()
 );
+// A guest's list holds copies made when each item was saved: this brings their
+// prices and stock up to date.
+const refreshGuestWishlist = createAsyncThunk('wishlist/refreshGuest', (items) =>
+  Promise.all(
+    items.map((item) =>
+      getProductByIdAPI(item._id).catch((error) => (error.response?.status === 404 ? { ...item, isActive: false } : item))
+    )
+  )
+);
+export const loadWishlist = () => (dispatch, getState) =>
+  dispatch(getState().user.isAuthenticated ? fetchWishlist() : refreshGuestWishlist(getState().wishlist.items));
 const addRemote = withRollback('wishlist/addRemote', (productId) => addWishlistAPI(productId));
 const removeRemote = withRollback('wishlist/removeRemote', (productId) => removeWishlistAPI(productId));
 
@@ -74,6 +86,11 @@ const wishlistSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchWishlist.fulfilled, setFromServer)
+      .addCase(refreshGuestWishlist.fulfilled, (state, action) => {
+        // Items removed while this was loading stay removed.
+        const fresh = new Map(action.payload.map((p) => [p._id, toItem(p)]));
+        state.items = state.items.map((item) => fresh.get(item._id) || item);
+      })
       .addCase(syncWishlistAfterLogin.fulfilled, setFromServer)
       .addCase(addRemote.fulfilled, setFromServer)
       .addCase(removeRemote.fulfilled, setFromServer);

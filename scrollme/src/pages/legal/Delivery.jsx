@@ -35,8 +35,8 @@ const Delivery = () => {
 
       <h2>Tracking</h2>
       <p>
-        We email you when your order is on its way, with a tracking number when there is one. You can also follow your order under{' '}
-        <Link to='/account'>Account</Link>.
+        We email you when your order is on its way, with a tracking number when there is one. The link in your order email shows your
+        order&apos;s progress at any time. If you have an account, you can also find it under <Link to='/account'>Account</Link>.
       </p>
 
       <h2>If something goes wrong</h2>

@@ -2,6 +2,7 @@ const Order = require('../models/orderModel');
 const mailer = require('./mailer');
 const { getConfig } = require('../config/env');
 const { getShopDetails, notifyAddress } = require('./shopDetails');
+const { guestOrderPath } = require('./guests');
 const logger = require('../utils/logger');
 const { afterResponse } = require('../utils/background');
 
@@ -22,6 +23,8 @@ const escapeHtml = (value) =>
 const money = (cents, currency) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: (currency || 'gbp').toUpperCase() }).format(cents / 100);
 
 const appUrl = (path) => new URL(path, getConfig().APP_URL).toString();
+// A guest has no account to sign in to, so their emails link straight in.
+const orderUrl = (order) => appUrl(order.userId ? `/orders/${order._id}` : guestOrderPath(order._id));
 
 const firstName = (fullName) =>
   String(fullName || '')
@@ -143,7 +146,7 @@ const orderConfirmation = (order, shop) =>
       },
       { text: contactLine(shop) },
     ],
-    button: { label: 'View your order', url: appUrl(`/orders/${order._id}`) },
+    button: { label: 'View your order', url: orderUrl(order) },
   });
 
 const orderShipped = (order, shop) =>
@@ -158,7 +161,7 @@ const orderShipped = (order, shop) =>
       { lines: addressLines(order.shippingAddress) },
       { text: contactLine(shop) },
     ],
-    button: { label: 'Track your order', url: appUrl(`/orders/${order._id}`) },
+    button: { label: 'Track your order', url: orderUrl(order) },
   });
 
 const orderRefunded = (order, shop) =>
@@ -174,7 +177,7 @@ const orderRefunded = (order, shop) =>
       },
       { text: contactLine(shop) },
     ],
-    button: { label: 'View your order', url: appUrl(`/orders/${order._id}`) },
+    button: { label: 'View your order', url: orderUrl(order) },
   });
 
 const newOrderAlert = (order, shop) =>

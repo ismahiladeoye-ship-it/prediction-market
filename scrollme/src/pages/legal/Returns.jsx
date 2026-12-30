@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import LegalPage, { Box, ContactUsLink, addressLines } from './LegalLayout';
 import { useShopDetails } from '../../context/ShopDetails';
 
@@ -77,8 +76,8 @@ const Returns = () => {
 
       <h2>Cancelling an order before it ships</h2>
       <p>
-        You can cancel an order that hasn&apos;t been paid for from its page in <Link to='/account'>your account</Link>. For an order you
-        have paid for, <ContactUsLink /> as soon as possible and we&apos;ll cancel it and refund you if it hasn&apos;t been sent yet.
+        You can cancel an order that hasn&apos;t been paid for on its order page. For an order you have paid for, <ContactUsLink /> as soon
+        as possible and we&apos;ll cancel it and refund you if it hasn&apos;t been sent yet.
       </p>
 
       <h2>Cancellation form</h2>

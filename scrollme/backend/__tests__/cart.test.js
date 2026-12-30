@@ -1,4 +1,3 @@
-const request = require('supertest');
 const Cart = require('../api/models/cartModel');
 const { resetConfig } = require('../api/config/env');
 const { useTestApp, signedInAgent, createProduct } = require('./helpers/setup');
@@ -6,11 +5,6 @@ const { useTestApp, signedInAgent, createProduct } = require('./helpers/setup');
 const ctx = useTestApp();
 
 describe('cart', () => {
-  it('requires authentication', async () => {
-    expect((await request(ctx.app).get('/api/cart')).status).toBe(401);
-    expect((await request(ctx.app).post('/api/cart/add').send({})).status).toBe(401);
-  });
-
   it('refuses price-on-request items, and blocks checkout if one is already in the bag', async () => {
     const product = await createProduct({ price: 0, priceOnRequest: true });
     const { agent } = await signedInAgent(ctx.app);

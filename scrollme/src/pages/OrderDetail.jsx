@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { Alert, AlertIcon, Box, Spinner, useToast } from '@chakra-ui/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -21,6 +21,8 @@ const OrderDetail = () => {
   const { orderId } = useParams();
   const [params] = useSearchParams();
   const checkout = params.get('checkout');
+  const location = useLocation();
+  const isAuthenticated = useSelector((state) => state.user.isAuthenticated);
   const dispatch = useDispatch();
   const toast = useToast();
   const [order, setOrder] = useState(null);
@@ -121,11 +123,19 @@ const OrderDetail = () => {
           <Box textAlign='center' py={20}>
             <Title>{error === 'not_found' ? 'Order not found' : 'Something went wrong'}</Title>
             {error !== 'not_found' && <p>{error}</p>}
-            <p>
-              <Link to='/account' style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
-                View your orders
-              </Link>
-            </p>
+            {error === 'not_found' && !isAuthenticated ? (
+              <Help>
+                Ordered without an account? Open the link in your order email. Otherwise{' '}
+                <Link to='/login' state={{ from: location }}>
+                  sign in
+                </Link>{' '}
+                to see it.
+              </Help>
+            ) : (
+              <Help>
+                <Link to='/account'>View your orders</Link>
+              </Help>
+            )}
           </Box>
         )}
         {order && (
@@ -138,7 +148,13 @@ const OrderDetail = () => {
             {checkout === 'success' && order.payment.status === 'paid' && (
               <Alert status='success' mb={6} borderRadius='md'>
                 <AlertIcon />
-                Thank you! Your payment was received and your order is confirmed.
+                <div>
+                  <p>Thank you! Your payment was received and your order is confirmed.</p>
+                  <p>
+                    We&apos;re emailing your confirmation to <strong style={{ overflowWrap: 'anywhere' }}>{order.email}</strong>.
+                    {order.guest && ' Keep it: the link in it opens this page.'}
+                  </p>
+                </div>
               </Alert>
             )}
             {checkout === 'success' && order.status === 'pending_payment' && (
@@ -146,6 +162,15 @@ const OrderDetail = () => {
                 <AlertIcon />
                 We are confirming your payment. This page will update automatically.
               </Alert>
+            )}
+            {order.guest && !isAuthenticated && order.payment.status === 'paid' && (
+              <Help>
+                Want to see all your orders in one place?{' '}
+                <Link to='/register' state={{ from: location, email: order.email }}>
+                  Create an account
+                </Link>{' '}
+                with this email address.
+              </Help>
             )}
             {checkout === 'cancelled' && order.status === 'pending_payment' && (
               <Alert status='warning' mb={6} borderRadius='md'>
@@ -276,6 +301,15 @@ const Meta = styled.div`
   text-align: center;
   color: var(--muted);
   margin: 8px 0 24px;
+`;
+
+const Help = styled.p`
+  margin: 12px 0 24px;
+  text-align: center;
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 `;
 
 const Bottom = styled.div`

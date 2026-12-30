@@ -4,13 +4,13 @@ const { MongoStore } = require('./rateLimitStore');
 
 // `shared` limiters guard sign-in, codes, emails and orders: their counts live
 // in the database so they hold across every running copy of the API.
-const make = ({ shared, ...options }) =>
+const make = ({ shared, skip, ...options }) =>
   rateLimit({
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { message: 'Too many requests, please try again later.' },
     // Read per request so tests and operators can switch limiting off via config.
-    skip: () => !getConfig().RATE_LIMIT_ENABLED,
+    skip: (req) => !getConfig().RATE_LIMIT_ENABLED || Boolean(skip?.(req)),
     ...(shared ? { store: new MongoStore(shared) } : {}),
     ...options,
   });
@@ -56,6 +56,19 @@ const verificationEmailLimiter = make({
 });
 const verificationIpLimiter = make({ shared: 'verify-ip', windowMs: 60 * 60 * 1000, limit: 10 });
 const checkoutLimiter = make({ shared: 'checkout', windowMs: 10 * 60 * 1000, limit: 30 });
+// Guests, and accounts that have not confirmed their email: an unpaid order
+// holds stock, and a guest can always start again with a new bag, so orders are
+// counted per IP too. Phones on one mobile network can share an address, so not
+// lower than this. Orders that were refused (a mistyped postcode) don't count.
+const guestCheckoutLimiter = make({
+  shared: 'guest-checkout',
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  skipFailedRequests: true,
+  skip: (req) => req.user && req.user.emailVerified !== false,
+});
+// Each new guest bag is a database record: 100 an hour per IP.
+const guestBagLimiter = make({ shared: 'guest-bag', windowMs: 60 * 60 * 1000, limit: 100, skip: (req) => req.user || req.bag });
 // General flood guard on every API request; kept in memory (no database write per request).
 const apiLimiter = make({ windowMs: 60 * 1000, limit: 300 });
 // Contact form: 5 messages an hour from one address.
@@ -73,6 +86,8 @@ module.exports = {
   verificationEmailLimiter,
   verificationIpLimiter,
   checkoutLimiter,
+  guestCheckoutLimiter,
+  guestBagLimiter,
   apiLimiter,
   contactLimiter,
   newsletterLimiter,

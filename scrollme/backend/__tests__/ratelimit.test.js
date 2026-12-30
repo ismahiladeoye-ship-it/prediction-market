@@ -2,7 +2,7 @@ const request = require('supertest');
 const mailer = require('../api/services/mailer');
 const { Counter, MongoStore } = require('../api/middleware/rateLimitStore');
 const { resetConfig } = require('../api/config/env');
-const { useTestApp, createUser, STRONG_PASSWORD } = require('./helpers/setup');
+const { useTestApp, createUser, createProduct, signedInAgent, STRONG_PASSWORD } = require('./helpers/setup');
 
 const ctx = useTestApp();
 
@@ -124,6 +124,40 @@ describe('emails to unconfirmed addresses', () => {
       expect((await fromIp(request(ctx.app).post('/api/newsletter'), 40).send({ email: `fan${i}@example.com` })).status).toBe(200);
     }
     expect((await fromIp(request(ctx.app).post('/api/newsletter'), 40).send({ email: 'fan10@example.com' })).status).toBe(429);
+  });
+});
+
+describe('shopping without an account', () => {
+  const address = { fullName: 'Ada Lovelace', line1: '1 High St', city: 'Leeds', postalCode: 'LS1 1AA', country: 'GB', phone: '07700900000' };
+
+  it('allows 100 new guest bags an hour from one IP; bags already started keep working', async () => {
+    const product = await createProduct({ sizes: [], stock: 1000 });
+    const add = (agent, ip = 60) => fromIp(agent.post('/api/cart/add'), ip).send({ productId: product.id });
+    const agent = request.agent(ctx.app);
+    expect((await add(agent)).status).toBe(200);
+    for (let i = 1; i < 100; i += 1) expect((await add(request(ctx.app))).status).toBe(200);
+    expect((await add(request(ctx.app))).status).toBe(429);
+    expect((await add(agent)).status).toBe(200);
+    expect((await add(request(ctx.app), 61)).status).toBe(200);
+  });
+
+  it('allows 30 guest orders an hour from one IP; mistakes and accounts do not count', async () => {
+    const product = await createProduct({ sizes: [], stock: 1000 });
+    const place = async (ip, agent = request.agent(ctx.app), postalCode = address.postalCode) => {
+      await fromIp(agent.post('/api/cart/add'), ip).send({ productId: product.id });
+      const body = { email: 'ada@example.com', shippingAddress: { ...address, postalCode } };
+      return (await fromIp(agent.post('/api/orders'), ip).send(body)).status;
+    };
+    // The general checkout limit (30 in 10 minutes) is counted separately, so clear it between batches.
+    const nextTenMinutes = () => Counter.deleteMany({ _id: /^checkout:/ });
+    for (let i = 0; i < 5; i += 1) expect(await place(70, undefined, 'nonsense')).toBe(400);
+    await nextTenMinutes();
+    for (let i = 0; i < 30; i += 1) expect(await place(70)).toBe(201);
+    await nextTenMinutes();
+    expect(await place(70)).toBe(429);
+    expect(await place(71)).toBe(201);
+    const { agent } = await signedInAgent(ctx.app);
+    expect(await place(70, agent)).toBe(201);
   });
 });
 

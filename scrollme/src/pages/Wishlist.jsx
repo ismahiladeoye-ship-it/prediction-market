@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 import { useSelector, useDispatch } from 'react-redux';
-import { fetchWishlist, removeWishlistItem } from '../store/slices/wishlistSlice';
+import { loadWishlist, removeWishlistItem } from '../store/slices/wishlistSlice';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useToast } from '@chakra-ui/react';
@@ -95,7 +95,7 @@ const Wishlist = () => {
   const wishlistItems = useSelector((state) => state.wishlist?.items);
 
   useEffect(() => {
-    dispatch(fetchWishlist());
+    dispatch(loadWishlist());
   }, [dispatch]);
 
   const handleRemoveFromWishlist = (_id) => {

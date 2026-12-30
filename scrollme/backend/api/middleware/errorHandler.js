@@ -31,7 +31,7 @@ const errorHandler = (err, req, res, next) => {
   if (err?.type === 'entity.too.large') {
     return res.status(413).json({ message: 'Request body too large' });
   }
-  logger.error('unhandled_error', { err, method: req.method, path: req.originalUrl, requestId: req.id });
+  logger.error('unhandled_error', { err, method: req.method, path: req.originalUrl.split('?')[0], requestId: req.id });
   res.status(500).json({ message: 'Something went wrong. Please try again.', requestId: req.id });
 };
 

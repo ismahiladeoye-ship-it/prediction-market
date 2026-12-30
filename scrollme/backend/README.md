@@ -40,7 +40,9 @@ Administrators must use **two-factor sign-in** (an authenticator app such as Goo
 
 ## Endpoints
 
-Auth column: — public, **U** signed-in user, **A** admin who completed two-factor sign-in in this session.
+Auth column: — public, **G** signed-in user or guest (someone without an account), **U** signed-in user, **A** admin who completed two-factor sign-in in this session.
+
+Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` (30 days) finds their bag, and `guestOrders` (7 days) lists the orders that browser may open. A request carrying an expired session gets 401 rather than a guest's bag, so the storefront renews the session first.
 
 | Method & path | Auth | Description |
 | --- | --- | --- |
@@ -48,7 +50,7 @@ Auth column: — public, **U** signed-in user, **A** admin who completed two-fac
 | `GET /api/ready` | — | Readiness (database ping) |
 | `GET /api/cron/release-expired` | `Authorization: Bearer $CRON_SECRET` | Vercel Cron backstop: releases stock held by expired unpaid orders → `{ released }`; 404 unless `CRON_SECRET` is set and matches |
 | `POST /api/auth/register` | — | Create account, starts session. 10 sign-ups per hour per IP. When email confirmation is on, answers `verificationRequired: true` and emails a 6-digit code |
-| `POST /api/auth/verify-email` | U | `{ code }`: confirms the account's email address. Accounts that have not confirmed cannot place orders (403 `EMAIL_UNVERIFIED`) |
+| `POST /api/auth/verify-email` | U | `{ code }`: confirms the account's email address. Until then its orders are limited like a guest's (10 items) and it does not see guest orders placed with the same address |
 | `POST /api/auth/resend-verification` | U | Emails a new confirmation code (replaces the old one). 5 per hour per account |
 | `POST /api/auth/login` | — | `{ username, password }` (username or email) |
 | `POST /api/auth/logout` | — | Ends session and revokes all refresh tokens |
@@ -62,17 +64,19 @@ Auth column: — public, **U** signed-in user, **A** admin who completed two-fac
 | `GET /api/product/list` | — | `page, limit≤100, q, category, brand, minPrice, maxPrice, inStock, sort=newest\|price_asc\|price_desc\|rating\|name` |
 | `GET /api/product/categories`, `GET /api/product/brands` | — | Facets with counts |
 | `GET /api/product/:id` | — | Active product |
-| `GET /api/cart` | U | Cart with server prices, `summary`, `deliveryOptions`, `issues` (`?delivery=express`) |
-| `POST /api/cart/add` | U | `{ productId, quantity, size }` — any `price` sent is ignored |
-| `PUT /api/cart/update`, `DELETE /api/cart/delete`, `DELETE /api/cart/items/:id?size=`, `DELETE /api/cart/clear` | U | |
+| `GET /api/cart` | G | Cart with server prices, `summary`, `deliveryOptions`, `issues` (`?delivery=express`). Signing in moves a guest's bag into the account |
+| `POST /api/cart/add` | G | `{ productId, quantity, size }` — any `price` sent is ignored |
+| `PUT /api/cart/update`, `DELETE /api/cart/delete`, `DELETE /api/cart/items/:id?size=`, `DELETE /api/cart/clear` | G | |
 | `GET/POST/DELETE /api/wishlist`, `POST /api/wishlist/merge`, `DELETE /api/wishlist/:id` | U | |
 | `GET /api/payments/methods` | — | Enabled methods and whether payments are in test mode |
-| `POST /api/orders` | U | `{ shippingAddress, deliveryMethod, paymentMethod }` → order + `checkoutUrl` |
-| `GET /api/orders`, `GET /api/orders/:id` | U | History / detail (confirms payment with Stripe on return) |
-| `POST /api/orders/:id/pay` | U | New payment session, optionally `{ paymentMethod }` |
-| `POST /api/orders/:id/cancel` | U | Unpaid orders only; releases stock |
+| `POST /api/orders` | G | `{ email, shippingAddress, deliveryMethod, paymentMethod }` → order + `checkoutUrl`. `email` is for guests; an account's own is used. Replaces the shopper's earlier unpaid order; if that one turns out to be paid, answers with it and no `checkoutUrl` |
+| `GET /api/orders` | U | History, including paid guest orders placed with the account's confirmed address |
+| `GET /api/orders/:id` | G | Detail (confirms payment with Stripe on return) |
+| `GET /api/orders/:id/open?key=` | — | The private link in a guest's order emails: lets this browser open the order, then goes to its page |
+| `POST /api/orders/:id/pay` | G | New payment session, optionally `{ paymentMethod }` |
+| `POST /api/orders/:id/cancel` | G | Unpaid orders only; releases stock |
 | `POST /api/payments/stripe/webhook` | Stripe signature | `checkout.session.completed` etc. |
-| `POST /api/payments/mock/:id/complete` | U | Only when `PAYMENT_PROVIDER=mock` |
+| `POST /api/payments/mock/:id/complete` | G | Only when `PAYMENT_PROVIDER=mock` |
 | `GET /api/admin/stats` | A | Dashboard numbers |
 | `GET/POST /api/admin/products`, `GET/PATCH/DELETE /api/admin/products/:id`, `POST /api/admin/products/:id/stock` | A | Product management (`DELETE` hides); products have an optional unique `sku` and an `images` gallery |
 | `POST /api/admin/uploads` | A | One photo (`multipart/form-data`, field `image`, ≤ 15 MB): re-encoded to WebP ≤ 1600 px without EXIF/GPS → `{ url }`. Stored in `UPLOAD_DIR`, in Vercel Blob (`BLOB_READ_WRITE_TOKEN`) or an S3 bucket / Cloudflare R2 (`R2_*`) |

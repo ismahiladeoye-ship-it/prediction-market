@@ -23,7 +23,7 @@ const ConfirmEmailNotice = () => {
   if (!isAuthenticated || emailVerified !== false) return null;
   return (
     <Notice role='status'>
-      Please confirm your email address before placing an order. We sent a 6-digit code to <strong>{email}</strong>.{' '}
+      Please confirm your email address. We sent a 6-digit code to <strong>{email}</strong>.{' '}
       <Link to='/verify-email' state={{ from: location }}>
         Enter the code
       </Link>

@@ -1,5 +1,5 @@
-const Cart = require('../models/cartModel');
 const Product = require('../models/productModel');
+const { guestBagKey, findBag, newBag, saveBag, takeGuestBag } = require('../services/guests');
 const { unitPriceCents, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
 const { getConfig } = require('../config/env');
 const { fromCents } = require('../utils/money');
@@ -89,15 +89,32 @@ const buildCartView = async (cart, deliveryMethod = 'standard') => {
 
 const send = async (res, cart, status = 200, message, deliveryMethod) => {
   const { lines: _lines, ...view } = await buildCartView(cart, deliveryMethod);
-  res.status(status).json(message ? { message, ...view } : view);
+  // `guest` tells the storefront when it is no longer signed in.
+  res.status(status).json({ ...(message ? { message } : {}), guest: !res.req.user, ...view });
 };
 
-const getOrCreateCart = async (userId) => (await Cart.findOne({ userId })) || new Cart({ userId, items: [] });
+// Finds the shopper's bag (req.bag, null when there is none yet): the account's
+// or, without an account, this browser's. Items added before signing in move
+// into the account's bag; the same item in both keeps the larger quantity.
+exports.loadBag = async (req, res, next) => {
+  req.bag = await findBag({ userId: req.user?._id, guestKey: guestBagKey(req) });
+  const moving = req.user ? await takeGuestBag(req, res) : [];
+  if (moving.length) {
+    const cart = req.bag || newBag(req);
+    for (const { productId, size, quantity } of moving) {
+      const existing = cart.items.find((i) => sameLine(i, productId, size));
+      if (existing) existing.quantity = Math.max(existing.quantity, quantity);
+      else if (cart.items.length < MAX_CART_LINES) cart.items.push({ productId, size, quantity });
+    }
+    await saveBag(req, res, cart);
+    req.bag = cart;
+  }
+  next();
+};
 
 exports.viewCart = async (req, res) => {
   const delivery = req.query.delivery === 'express' && deliveryMethods().includes('express') ? 'express' : 'standard';
-  const cart = await Cart.findOne({ userId: req.user._id });
-  await send(res, cart, 200, undefined, delivery);
+  await send(res, req.bag, 200, undefined, delivery);
 };
 
 // Add item to cart
@@ -108,7 +125,7 @@ exports.addToCart = async (req, res) => {
   if (product.priceOnRequest) throw conflict('This item is price on request. Ask us for a price instead.');
   const size = checkSize(product, req.body.size);
 
-  const cart = await getOrCreateCart(req.user._id);
+  const cart = req.bag || newBag(req);
   const existing = cart.items.find((i) => sameLine(i, productId, size));
   const newQty = (existing?.quantity || 0) + quantity;
   if (newQty > MAX_PER_ITEM) throw badRequest(`You can buy at most ${MAX_PER_ITEM} of one item`);
@@ -118,14 +135,14 @@ exports.addToCart = async (req, res) => {
   if (!existing && cart.items.length >= MAX_CART_LINES) throw badRequest(`Your bag can hold up to ${MAX_CART_LINES} different items`);
   if (existing) existing.quantity = newQty;
   else cart.items.push({ productId, size, quantity });
-  await cart.save();
+  await saveBag(req, res, cart);
   await send(res, cart, 200, 'Item added to cart');
 };
 
 // Update cart item quantity
 exports.updateCartItem = async (req, res) => {
   const { productId, quantity, size } = req.body;
-  const cart = await Cart.findOne({ userId: req.user._id });
+  const cart = req.bag;
   const item = cart?.items.find((i) => sameLine(i, productId, size));
   if (!item) throw notFound('Item not found in cart');
   const product = await Product.findById(productId).lean();
@@ -133,24 +150,27 @@ exports.updateCartItem = async (req, res) => {
     throw conflict(product.stock <= 0 ? 'This product is out of stock' : TOO_MANY);
   }
   item.quantity = quantity;
-  await cart.save();
+  await saveBag(req, res, cart);
   await send(res, cart, 200, 'Cart item updated');
 };
 
 // Delete item from cart
 exports.deleteCartItem = async (req, res) => {
   const { productId, size } = req.body;
-  const cart = await Cart.findOne({ userId: req.user._id });
+  const cart = req.bag;
   const index = cart ? cart.items.findIndex((i) => sameLine(i, productId, size)) : -1;
   if (index === -1) throw notFound('Item not found in cart');
   cart.items.splice(index, 1);
-  await cart.save();
+  await saveBag(req, res, cart);
   await send(res, cart, 200, 'Item removed from cart');
 };
 
 // Clear entire cart
 exports.clearCart = async (req, res) => {
-  await Cart.updateOne({ userId: req.user._id }, { $set: { items: [] } });
+  if (req.bag) {
+    req.bag.items = [];
+    await saveBag(req, res, req.bag);
+  }
   await send(res, null, 200, 'Cart cleared');
 };
 

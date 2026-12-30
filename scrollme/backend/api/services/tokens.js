@@ -41,6 +41,7 @@ const signRefreshToken = (user, { mfa = false } = {}) => {
   });
 };
 
+const signTyped = (payload, secret, typ, expiresIn) => jwt.sign({ ...payload, typ }, secret, { algorithm: ALGORITHM, expiresIn });
 const verifyTyped = (token, secret, typ) => {
   const payload = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
   if (payload.typ !== typ) throw new jwt.JsonWebTokenError('wrong token type');
@@ -49,31 +50,25 @@ const verifyTyped = (token, secret, typ) => {
 const verifyAccessToken = (token) => verifyTyped(token, getConfig().JWT_SECRET, 'access');
 const verifyRefreshToken = (token) => verifyTyped(token, getConfig().REFRESH_TOKEN_SECRET, 'refresh');
 
-// Signed with its own derived key, so it can never pass as a session token.
-const pendingKey = () => crypto.createHash('sha256').update(`mfa-pending:${getConfig().JWT_SECRET}`).digest('hex');
+// Anything signed that is not a session gets its own key, so it can never pass as one.
+const derivedKey = (purpose) => crypto.createHash('sha256').update(`${purpose}:${getConfig().JWT_SECRET}`).digest('hex');
+const pendingKey = () => derivedKey('mfa-pending');
 const verifyMfaPendingToken = (token) => verifyTyped(token, pendingKey(), 'mfa-pending');
 
 const setMfaPendingCookie = (res, user) => {
-  const token = jwt.sign({ typ: 'mfa-pending', id: user._id.toString(), v: user.tokenVersion }, pendingKey(), {
-    algorithm: ALGORITHM,
-    expiresIn: `${MFA_PENDING_MINUTES}m`,
-  });
+  const token = signTyped({ id: user._id.toString(), v: user.tokenVersion }, pendingKey(), 'mfa-pending', `${MFA_PENDING_MINUTES}m`);
   res.cookie(MFA_PENDING_COOKIE, token, { ...baseCookie(), path: MFA_PENDING_PATH, maxAge: MFA_PENDING_MINUTES * 60 * 1000 });
 };
 
 const clearMfaPendingCookie = (res) => res.clearCookie(MFA_PENDING_COOKIE, { ...baseCookie(), path: MFA_PENDING_PATH });
 
+// Both cookies last as long as the sign-in. The access token itself still runs
+// out after ACCESS_TOKEN_TTL; keeping its cookie lets the server tell a
+// customer whose session needs renewing from a guest (see `shopper`).
 const setAuthCookies = (res, user, { mfa = false } = {}) => {
-  const config = getConfig();
-  const base = baseCookie();
-  const accessToken = signAccessToken(user, { mfa });
-  const accessMs = jwt.decode(accessToken).exp * 1000 - Date.now();
-  res.cookie(ACCESS_COOKIE, accessToken, { ...base, path: '/', maxAge: accessMs });
-  res.cookie(REFRESH_COOKIE, signRefreshToken(user, { mfa }), {
-    ...base,
-    path: REFRESH_PATH,
-    maxAge: config.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-  });
+  const base = { ...baseCookie(), maxAge: getConfig().REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000 };
+  res.cookie(ACCESS_COOKIE, signAccessToken(user, { mfa }), { ...base, path: '/' });
+  res.cookie(REFRESH_COOKIE, signRefreshToken(user, { mfa }), { ...base, path: REFRESH_PATH });
 };
 
 const clearAuthCookies = (res) => {
@@ -86,6 +81,10 @@ module.exports = {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   MFA_PENDING_COOKIE,
+  baseCookie,
+  derivedKey,
+  signTyped,
+  verifyTyped,
   verifyMfaPendingToken,
   setMfaPendingCookie,
   clearMfaPendingCookie,

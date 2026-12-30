@@ -12,6 +12,7 @@ import { deleteCartItem, updateCartItem, viewCart } from '../store/slices/cartSl
 import { toggleWishlist } from '../store/slices/wishlistSlice';
 import { formatPrice } from '../utils/format';
 import { imageSrc, fallbackTo } from '../utils/imageFallback';
+import SignInToSeeBag from '../components/auth/SignInToSeeBag';
 
 const Container = styled.div``;
 
@@ -263,6 +264,7 @@ const Cart = () => {
   // How much more to spend for free standard delivery (the API decides the actual charge).
   const toFreeDelivery = freeShippingThreshold && summary.shipping > 0 ? freeShippingThreshold - summary.subtotal : 0;
   const wishListItems = useSelector((state) => state.wishlist?.items);
+  const isAuthenticated = useSelector((state) => state.user.isAuthenticated);
   const toast = useToast();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -372,9 +374,12 @@ const Cart = () => {
               </Box>
             )}
             {status !== 'loading' && isEmpty && (
-              <EmptyState>
-                Your bag is empty. <Link to='/products'>Start shopping</Link>
-              </EmptyState>
+              <>
+                <EmptyState>
+                  Your bag is empty. <Link to='/products'>Start shopping</Link>
+                </EmptyState>
+                {!isAuthenticated && <SignInToSeeBag />}
+              </>
             )}
             {issues.map((issue) => (
               <IssueBox key={`${issue.productId}-${issue.size}`} role='alert'>
