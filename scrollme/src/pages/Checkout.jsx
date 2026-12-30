@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Spinner, useToast } from '@chakra-ui/react';
@@ -20,6 +20,7 @@ import { FaChevronRight, FaLock } from 'react-icons/fa';
 import { PAYMENT_METHOD_LABELS } from '../utils/format';
 import { unavailableMethods } from '../utils/paymentMethods';
 import { suggestEmail } from '../utils/emailHint';
+import { trackStep } from '../utils/analytics';
 
 const EMPTY_ADDRESS = { fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'GB' };
 const DEFAULT_COUNTRIES = ['GB'];
@@ -82,6 +83,14 @@ const Checkout = () => {
   useEffect(() => {
     dispatch(viewCart(deliveryMethod)).finally(() => setLoaded(true));
   }, [dispatch, deliveryMethod]);
+
+  // Counted once per visit to this page, however often the bag reloads.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!loaded || !cart.items.length || counted.current) return;
+    counted.current = true;
+    trackStep('begin_checkout', cart.items);
+  }, [loaded, cart.items]);
 
   useEffect(() => {
     if (!countries.includes(address.country)) setAddress((a) => ({ ...a, country: countries[0] }));

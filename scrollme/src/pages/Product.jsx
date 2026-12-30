@@ -22,6 +22,7 @@ import { placementLabel } from '../utils/taxonomy';
 import { imageSrc, fallbackTo, illustrativePhoto } from '../utils/imageFallback';
 import { shopPhotosFor } from '../utils/shopPhoto';
 import useProductSeo from '../utils/productSeo';
+import { trackStep } from '../utils/analytics';
 import { swatchBackground } from '../utils/colourSwatch';
 import SizeGuide from '../components/SizeGuide';
 import { HiOutlineArrowPath, HiOutlineCheckCircle, HiOutlineTruck } from 'react-icons/hi2';
@@ -60,6 +61,10 @@ const Product = () => {
     };
     fetchProduct();
   }, [productId]);
+
+  useEffect(() => {
+    if (product) trackStep('view_item', [product]);
+  }, [product]);
 
   // Search result title, description and Google's product details.
   const seoProduct = useMemo(

@@ -5,7 +5,7 @@ test.describe('contact, shop details and legal pages', () => {
   test('a shopper sends a sourcing request and the admin answers it from Messages', async ({ page, browser }) => {
     const item = `Essentials hoodie in black ${Date.now()}`;
     await page.goto('/');
-    await page.getByRole('link', { name: /Send a request/ }).click();
+    await page.getByRole('link', { name: /Tell us what you're after/ }).click();
     await expect(page).toHaveURL(/\/contact-us\?type=sourcing$/);
     await expect(page.getByRole('radio', { name: /Find me an item/ })).toBeChecked();
     const form = page.getByRole('main');
@@ -32,17 +32,19 @@ test.describe('contact, shop details and legal pages', () => {
     await expect(admin.getByRole('article', { name: 'Message from Ada Lovelace' }).filter({ hasText: item })).toBeVisible();
   });
 
-  test('shop details appear in the footer and on the legal pages', async ({ page }) => {
-    await login(page, ADMIN);
-    await page.goto('/admin/shop');
-    await page.getByLabel('Legal name').fill('Get It Sourced Ltd');
-    await page.getByLabel('Business address').fill('16 Benton Street\nManchester\nM9 4NG');
-    await page.getByLabel('Contact email').fill('hello@getitsourced.example');
-    await page.getByLabel('Company number').fill('12345678');
-    await page.getByLabel('Instagram').fill('https://www.instagram.com/getitsourced');
-    await page.getByRole('button', { name: 'Save shop details' }).click();
-    await expect(page.getByText('Shop details saved').first()).toBeVisible();
+  test('shop details appear in the footer and on the legal pages', async ({ page: admin, browser }) => {
+    await login(admin, ADMIN);
+    await admin.goto('/admin/shop');
+    await admin.getByLabel('Legal name').fill('Get It Sourced Ltd');
+    await admin.getByLabel('Business address').fill('16 Benton Street\nManchester\nM9 4NG');
+    await admin.getByLabel('Contact email').fill('hello@getitsourced.example');
+    await admin.getByLabel('Company number').fill('12345678');
+    await admin.getByLabel('Instagram').fill('https://www.instagram.com/getitsourced');
+    await admin.getByRole('button', { name: 'Save shop details' }).click();
+    await expect(admin.getByText('Shop details saved').first()).toBeVisible();
 
+    // A new visitor: the admin's browser keeps its copy of the old details for a few minutes.
+    const page = await browser.newPage();
     await page.goto('/');
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('link', { name: 'hello@getitsourced.example' })).toHaveAttribute(

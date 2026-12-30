@@ -16,6 +16,7 @@ import { countryName } from '../utils/countries';
 import PaymentMethodSheet from '../components/payment/PaymentMethodSheet';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { unavailableMethods } from '../utils/paymentMethods';
+import { trackPurchase } from '../utils/analytics';
 
 const OrderDetail = () => {
   const { orderId } = useParams();
@@ -75,6 +76,10 @@ const OrderDetail = () => {
     run();
     return () => clearTimeout(timer);
   }, [load, checkout, dispatch]);
+
+  useEffect(() => {
+    if (checkout === 'success' && order?.payment.status === 'paid') trackPurchase(order);
+  }, [checkout, order]);
 
   const handlePay = async () => {
     setBusy(true);

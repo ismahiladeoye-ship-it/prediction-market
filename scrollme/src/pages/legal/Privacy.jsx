@@ -72,8 +72,10 @@ const Privacy = () => {
           </p>
           <p>
             <strong>Google Analytics</strong> (only with your consent): the <strong>_ga</strong> and <strong>_ga_…</strong> cookies count
-            visits and show us which pages people use, so we can improve the shop. They last up to 2 years. Google receives your IP address
-            and browser details to do this and may process them outside the UK; it does not keep IP addresses in Google Analytics.{' '}
+            visits and show us which pages people use and which products they look at, add to their bag and buy, so we can improve the shop.
+            We don&apos;t send Google your name, email address, phone number or postal address. The cookies last up to 2 years. Google
+            receives your IP address and browser details to do this and may process them outside the UK; it does not keep IP addresses in
+            Google Analytics.{' '}
             <button type='button' className='link-button' onClick={openCookieSettings}>
               Change your cookie choice
             </button>

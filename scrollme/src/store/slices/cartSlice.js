@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { addToCartAPI, viewCartAPI, updateCartItemAPI, deleteCartItemAPI, clearCartAPI } from '../../services/cart/cartService';
 import { getErrorMessage } from '../../api/client';
+import { trackStep } from '../../utils/analytics';
 import { logOut } from './userSlice';
 import { clearWishlist } from './wishlistSlice';
 
@@ -66,7 +67,12 @@ const thunk = (type, call) =>
   });
 
 export const viewCart = thunk('cart/viewCart', (delivery) => viewCartAPI(delivery));
-export const addToCart = thunk('cart/addToCart', ({ productId, quantity = 1, size = '' }) => addToCartAPI({ productId, quantity, size }));
+export const addToCart = thunk('cart/addToCart', async ({ productId, quantity = 1, size = '' }) => {
+  const cart = await addToCartAPI({ productId, quantity, size });
+  const line = cart.items?.find((item) => item.productId === productId && item.size === size);
+  if (line) trackStep('add_to_cart', [{ ...line, quantity }]);
+  return cart;
+});
 export const updateCartItem = thunk('cart/updateCartItem', ({ productId, quantity, size }) =>
   updateCartItemAPI({ productId, quantity, size })
 );
