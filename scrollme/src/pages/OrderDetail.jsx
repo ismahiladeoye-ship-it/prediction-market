@@ -15,6 +15,7 @@ import { formatDate, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../utils
 import { countryName } from '../utils/countries';
 import PaymentMethodSheet from '../components/payment/PaymentMethodSheet';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
+import { unavailableMethods } from '../utils/paymentMethods';
 
 const OrderDetail = () => {
   const { orderId } = useParams();
@@ -28,7 +29,12 @@ const OrderDetail = () => {
   const polls = useRef(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [payment, setPayment] = useState({ methods: ['card'], testMode: false });
-  const [method, setMethod] = useState('card');
+  const [chosenMethod, setMethod] = useState('card');
+  const unavailable = unavailableMethods(
+    (order?.items || []).map((item) => item.unitPrice),
+    payment
+  );
+  const method = unavailable[chosenMethod] ? 'card' : chosenMethod;
 
   useEffect(() => {
     getPaymentMethodsAPI()
@@ -230,6 +236,7 @@ const OrderDetail = () => {
         <PaymentMethodSheet
           isOpen={sheetOpen}
           methods={payment.methods}
+          unavailable={unavailable}
           selected={method}
           onSelect={setMethod}
           onClose={() => !busy && setSheetOpen(false)}

@@ -50,6 +50,10 @@ const schema = z.object({
   STRIPE_ALLOW_LIVE: bool(false),
   // Methods offered at checkout, in display order. Each must be enabled in the Stripe dashboard.
   PAYMENT_METHODS: z.string().default('apple_pay,card,paypal,klarna,google_pay'),
+  // Klarna keeps more of each sale than a card, so it is offered only when every
+  // item in the bag costs this much or less, in CURRENCY (0 = no limit).
+  // Owner's rule (Dec 2026).
+  KLARNA_MAX_ITEM_PRICE: z.coerce.number().min(0).default(115),
   FIREBASE_PROJECT_ID: z.string().optional(),
   // Email sending: a Resend API key on its own, or any SMTP service's full
   // address (smtps://user:password@host:465). The Resend key wins if both are set.

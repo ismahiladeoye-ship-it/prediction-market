@@ -79,7 +79,9 @@ const buildShoppingFeed = (products, { siteUrl, shopName, shipping }) => {
   let skipped = 0;
   for (const p of products) {
     const photos = photosOf(p, siteUrl);
-    if (!photos.length || !(p.price > 0)) {
+    // Google needs a photo, a price and a page where the item can be bought, so
+    // contact-to-buy items (no price or bag button on their page) stay out.
+    if (!photos.length || !(p.price > 0) || p.priceOnRequest) {
       skipped += 1;
       continue;
     }

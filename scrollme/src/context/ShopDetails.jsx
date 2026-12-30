@@ -16,6 +16,7 @@ const STARTER = {
   returnPostage: 'customer',
   socials: { ...storeConfig.socials },
   delivery: null,
+  klarnaMaxItemPrice: null,
   configured: false,
   loaded: false,
 };

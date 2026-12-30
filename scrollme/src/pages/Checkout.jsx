@@ -18,6 +18,7 @@ import ConfirmEmailNotice from '../components/auth/ConfirmEmailNotice';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { FaChevronRight, FaLock } from 'react-icons/fa';
 import { PAYMENT_METHOD_LABELS } from '../utils/format';
+import { unavailableMethods } from '../utils/paymentMethods';
 
 const EMPTY_ADDRESS = { fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'GB' };
 const DEFAULT_COUNTRIES = ['GB'];
@@ -49,11 +50,16 @@ const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [payment, setPayment] = useState({ methods: ['card'], testMode: false });
-  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [chosenMethod, setPaymentMethod] = useState('card');
   const [sheet, setSheet] = useState(null); // null | 'choose' | 'pay'
   // Countries the store delivers to (from the API).
   const countries = cart.shipToCountries.length ? cart.shipToCountries : DEFAULT_COUNTRIES;
   const uk = address.country === 'GB';
+  const unavailable = unavailableMethods(
+    cart.items.map((item) => item.price),
+    payment
+  );
+  const paymentMethod = unavailable[chosenMethod] ? 'card' : chosenMethod;
 
   useEffect(() => {
     getPaymentMethodsAPI()
@@ -269,6 +275,7 @@ const Checkout = () => {
       <PaymentMethodSheet
         isOpen={Boolean(sheet)}
         methods={payment.methods}
+        unavailable={unavailable}
         selected={paymentMethod}
         onSelect={setPaymentMethod}
         onClose={() => !submitting && setSheet(null)}

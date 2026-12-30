@@ -1,5 +1,6 @@
 const Order = require('../models/orderModel');
 const { stripeProvider } = require('../services/payments');
+const { klarnaMaxItemPrice } = require('../services/payments/methods');
 const { markOrderPaid } = require('../services/orders');
 const { getConfig, isLiveStripeKey } = require('../config/env');
 const { serializeOrder } = require('./orderController');
@@ -39,7 +40,7 @@ exports.stripeWebhook = async (req, res) => {
 exports.listMethods = async (req, res) => {
   const config = getConfig();
   const testMode = config.PAYMENT_PROVIDER === 'mock' || !isLiveStripeKey(config.STRIPE_SECRET_KEY);
-  res.json({ provider: config.PAYMENT_PROVIDER, testMode, methods: config.paymentMethods });
+  res.json({ provider: config.PAYMENT_PROVIDER, testMode, methods: config.paymentMethods, klarnaMaxItemPrice: klarnaMaxItemPrice() });
 };
 
 // Development/test only: completes a mock payment for the shopper's own order.

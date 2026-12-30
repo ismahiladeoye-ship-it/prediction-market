@@ -67,7 +67,12 @@ describe('checkout (mock provider)', () => {
 
   it('lists the enabled payment methods and rejects disabled ones', async () => {
     const methods = await request(ctx.app).get('/api/payments/methods');
-    expect(methods.body).toEqual({ provider: 'mock', testMode: true, methods: ['apple_pay', 'card', 'paypal', 'klarna', 'google_pay'] });
+    expect(methods.body).toEqual({
+      provider: 'mock',
+      testMode: true,
+      methods: ['apple_pay', 'card', 'paypal', 'klarna', 'google_pay'],
+      klarnaMaxItemPrice: 115,
+    });
 
     process.env.PAYMENT_METHODS = 'card,paypal';
     resetConfig();
@@ -83,6 +88,55 @@ describe('checkout (mock provider)', () => {
       expect((await Product.findById(product.id)).stock).toBe(10);
     } finally {
       delete process.env.PAYMENT_METHODS;
+      resetConfig();
+    }
+  });
+
+  it('takes Klarna only when every item costs £115 or less, whatever the order comes to', async () => {
+    const atLimit = await createProduct({ name: 'At the limit', price: 115, sizes: [] });
+    const { agent } = await signedInAgent(ctx.app);
+    await fillCart(agent, atLimit, 3);
+    const klarna = () => agent.post('/api/orders').send({ shippingAddress: address, paymentMethod: 'klarna' });
+    const allowed = await klarna();
+    expect(allowed.status).toBe(201);
+    expect(allowed.body.order.summary.subtotal).toBe(345);
+
+    const over = await createProduct({ name: 'A penny over', price: 115.01, sizes: [] });
+    await fillCart(agent, over, 1);
+    const refused = await klarna();
+    expect(refused.status).toBe(400);
+    const message = 'Klarna is only available when every item costs £115 or less. Please choose another way to pay.';
+    expect(refused.body).toMatchObject({ message, details: [{ field: 'paymentMethod', message }] });
+    // Nothing was held for the refused order, and a card is fine.
+    expect((await Product.findById(over.id)).stock).toBe(10);
+    expect((await agent.post('/api/orders').send({ shippingAddress: address, paymentMethod: 'card' })).status).toBe(201);
+  });
+
+  it("applies Klarna's limit when paying for an order later", async () => {
+    const product = await createProduct({ price: 120, sizes: [] });
+    const { agent } = await signedInAgent(ctx.app);
+    await fillCart(agent, product, 1);
+    const { body } = await agent.post('/api/orders').send({ shippingAddress: address, paymentMethod: 'card' });
+    expect((await agent.post(`/api/orders/${body.order.id}/pay`).send({ paymentMethod: 'klarna' })).status).toBe(400);
+    // An order placed with Klarna before the limit was lowered.
+    await Order.updateOne({ _id: body.order.id }, { 'payment.method': 'klarna' });
+    expect((await agent.post(`/api/orders/${body.order.id}/pay`).send({})).status).toBe(400);
+    const card = await agent.post(`/api/orders/${body.order.id}/pay`).send({ paymentMethod: 'card' });
+    expect(card.status).toBe(200);
+    expect(card.body.order.payment.method).toBe('card');
+  });
+
+  it('can offer Klarna without a limit', async () => {
+    process.env.KLARNA_MAX_ITEM_PRICE = '0';
+    resetConfig();
+    try {
+      expect((await request(ctx.app).get('/api/payments/methods')).body.klarnaMaxItemPrice).toBeNull();
+      const product = await createProduct({ price: 500, sizes: [] });
+      const { agent } = await signedInAgent(ctx.app);
+      await fillCart(agent, product, 1);
+      expect((await agent.post('/api/orders').send({ shippingAddress: address, paymentMethod: 'klarna' })).status).toBe(201);
+    } finally {
+      delete process.env.KLARNA_MAX_ITEM_PRICE;
       resetConfig();
     }
   });

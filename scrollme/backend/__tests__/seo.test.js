@@ -37,6 +37,21 @@ describe('Google feed builder (no database)', () => {
     expect(xml).toContain('<g:identifier_exists>no</g:identifier_exists>');
   });
 
+  it('leaves out contact-to-buy items, which cannot be bought on their page', () => {
+    const images = ['https://getitsourced.com/product-photos/x.webp'];
+    const { xml, items, skipped } = buildShoppingFeed(
+      [
+        { ...base, _id: 'premium', price: 810, priceOnRequest: true, images },
+        { ...base, _id: 'normal', priceOnRequest: false, images },
+      ],
+      { siteUrl: 'https://getitsourced.com', shopName: 'Get It Sourced', shipping }
+    );
+    expect({ items, skipped }).toEqual({ items: 1, skipped: 1 });
+    expect(xml).toContain('<g:id>normal</g:id>');
+    expect(xml).not.toContain('premium');
+    expect(xml).not.toContain('810.00');
+  });
+
   it('lists clothing once per size, grouped, with free delivery from £50', () => {
     const { xml, items } = buildShoppingFeed([{ ...base, price: 120, sizes: ['S', 'M', 'UK 9.5'], images: ['/product-photos/h.webp'] }], {
       siteUrl: 'https://getitsourced.com/',
@@ -99,11 +114,21 @@ describe('Google files served by the shop', () => {
   });
 
   it('serves the Shopping feed with only active products that have a photo', async () => {
+    const premium = await createProduct({
+      name: 'Premium Tee',
+      subcategory: 't-shirts',
+      price: 640,
+      priceOnRequest: true,
+      images: ['https://getitsourced.com/product-photos/p.webp'],
+    });
+    expect((await request(ctx.app).get('/sitemap.xml')).text).toContain(`/${premium.id}<`);
     const res = await request(ctx.app).get('/api/feeds/google-shopping.xml');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toMatch(/s-maxage=3600/);
     expect(res.text).toContain('<title>Photo Tee</title>');
     expect(res.text).not.toContain('Drawing Tee');
     expect(res.text).not.toContain('Hidden Tee');
+    expect(res.text).not.toContain('Premium Tee');
+    expect(res.text).not.toContain('640.00');
   });
 });

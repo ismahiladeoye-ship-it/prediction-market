@@ -5,11 +5,14 @@ import { MethodLogo, CardBrands } from './PaymentLogos';
 import { formatPrice } from '../../utils/format';
 
 // Copy for each method. Wallets are only offered where the device supports them.
+// Klarna is named without its credit terms: Klarna's UK rules (July 2026) let a
+// shop describe the instalments only in Klarna's approved words, beside its risk
+// notice. Klarna's own page shows both before the shopper agrees to anything.
 const METHOD_INFO = {
   apple_pay: { label: 'Apple Pay', caption: 'Pay with Face ID or Touch ID' },
   card: { label: 'Add a new card', caption: null, brands: true },
   paypal: { label: 'PayPal', caption: 'Pay with your PayPal account' },
-  klarna: { label: 'Klarna', caption: 'Pay in 3 interest-free instalments' },
+  klarna: { label: 'Klarna', caption: 'See the options and terms on Klarna’s page' },
   google_pay: { label: 'Google Pay', caption: 'Pay with a card saved to Google' },
 };
 
@@ -26,10 +29,12 @@ export const isMethodSupported = (method) => {
   return true;
 };
 
-// Bottom sheet on phones, centred dialog on larger screens.
+// Bottom sheet on phones, centred dialog on larger screens. `unavailable` maps
+// a method the shop won't take for this order to the reason.
 const PaymentMethodSheet = ({
   isOpen,
   methods,
+  unavailable = {},
   selected,
   onSelect,
   onClose,
@@ -78,16 +83,17 @@ const PaymentMethodSheet = ({
           <legend className='sr-only'>Payment method</legend>
           {visible.map((method, index) => {
             const info = METHOD_INFO[method];
-            const supported = isMethodSupported(method);
+            const reason = isMethodSupported(method) ? unavailable[method] : 'Not available on this device';
+            const caption = reason || info.caption;
             return (
-              <Row key={method} disabled={!supported} data-testid={`pay-option-${method}`}>
+              <Row key={method} disabled={Boolean(reason)} data-testid={`pay-option-${method}`}>
                 <input
                   ref={index === 0 ? firstInput : undefined}
                   type='radio'
                   name='payment-method'
                   value={method}
                   checked={selected === method}
-                  disabled={!supported}
+                  disabled={Boolean(reason)}
                   onChange={() => onSelect(method)}
                 />
                 <Radio checked={selected === method} aria-hidden='true'>
@@ -99,7 +105,7 @@ const PaymentMethodSheet = ({
                     <Label>{info.label}</Label>
                   </Line>
                   {info.brands && <CardBrands />}
-                  {(info.caption || !supported) && <Caption>{supported ? info.caption : 'Not available on this device'}</Caption>}
+                  {caption && <Caption>{caption}</Caption>}
                 </Body>
               </Row>
             );
@@ -118,7 +124,11 @@ const PaymentMethodSheet = ({
               Total <strong>{formatPrice(total)}</strong>
             </Total>
           )}
-          <ConfirmButton type='button' onClick={onConfirm} disabled={busy || !selected || !isMethodSupported(selected)}>
+          <ConfirmButton
+            type='button'
+            onClick={onConfirm}
+            disabled={busy || !selected || !isMethodSupported(selected) || Boolean(unavailable[selected])}
+          >
             {busy ? 'Please wait…' : confirmLabel}
           </ConfirmButton>
         </Footer>
@@ -227,7 +237,11 @@ const Row = styled.label`
   padding: 18px 4px;
   border-bottom: 1px solid var(--line);
   cursor: ${(p) => (p.disabled ? 'not-allowed' : 'pointer')};
-  opacity: ${(p) => (p.disabled ? 0.5 : 1)};
+  /* Greyed out, but the reason under it stays readable. */
+  > span:nth-of-type(1),
+  > span:nth-of-type(2) > span:first-child {
+    opacity: ${(p) => (p.disabled ? 0.45 : 1)};
+  }
   input {
     position: absolute;
     opacity: 0;
