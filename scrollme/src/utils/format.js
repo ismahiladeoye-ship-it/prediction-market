@@ -4,6 +4,9 @@ const SYMBOL = process.env.REACT_APP_CURRENCY_SYMBOL || '£';
 export const formatPrice = (amount) =>
   `${SYMBOL}${Number(amount || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// "£115", or "£115.50" when there are pence.
+export const shortPrice = (amount) => formatPrice(amount).replace(/\.00$/, '');
+
 // "You save" against the usual retail price, or null when there is no saving.
 export const retailSaving = (price, retailPrice) => {
   const retail = Number(retailPrice);

@@ -26,7 +26,7 @@ const sitemap = asyncHandler(async (req, res) => {
 const shoppingFeed = asyncHandler(async (req, res) => {
   const [products, shop] = await Promise.all([
     Product.find({ isActive: true })
-      .select('name description price stock department category subcategory imageUrl images brand color sizes')
+      .select('name description price priceOnRequest stock department category subcategory imageUrl images brand color sizes')
       .sort({ createdAt: -1 })
       .lean(),
     getShopDetails(),

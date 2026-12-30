@@ -1,6 +1,7 @@
 const SiteContent = require('../models/siteContentModel');
 const logger = require('../utils/logger');
 const { getShopDetails, saveShopDetails, deliveryTerms } = require('../services/shopDetails');
+const { klarnaMaxItemPrice } = require('../services/payments/methods');
 
 const HOME = 'home';
 
@@ -34,9 +35,10 @@ exports.resetHome = async (req, res) => {
   res.json({ message: 'Starter cover images restored', ...homeResponse(null) });
 };
 
-// Public: who runs the shop and the delivery terms (footer, legal pages, contact page).
+// Public: who runs the shop, the delivery terms and Klarna's limit (footer, FAQ,
+// legal pages, contact page).
 exports.getBusiness = async (req, res) => {
-  res.json({ ...(await getShopDetails()), delivery: deliveryTerms() });
+  res.json({ ...(await getShopDetails()), delivery: deliveryTerms(), klarnaMaxItemPrice: klarnaMaxItemPrice() });
 };
 
 // Admin: save the shop details.

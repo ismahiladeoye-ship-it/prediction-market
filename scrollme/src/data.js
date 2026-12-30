@@ -2,8 +2,9 @@
 export const storeConfig = {
   name: 'Get It Sourced',
   // Rotating messages in the home page banner, below Specials. Only state what is true:
-  // keep the delivery wording in line with FREE_SHIPPING_THRESHOLD and SHIP_TO_COUNTRIES in the API.
-  announcements: ['£2.99 UK DELIVERY · FREE FROM £50', '30-DAY RETURNS', 'PAY WITH CARD, APPLE PAY OR KLARNA'],
+  // keep the delivery wording in line with FREE_SHIPPING_THRESHOLD and SHIP_TO_COUNTRIES in the API,
+  // and the Klarna wording in line with KLARNA_MAX_ITEM_PRICE.
+  announcements: ['£2.99 UK DELIVERY · FREE FROM £50', '30-DAY RETURNS', 'PAY BY CARD OR APPLE PAY', 'KLARNA ON ITEMS UP TO £115'],
   // Shown under "Add to cart" on product pages (icon: delivery, returns or check).
   perks: [
     { icon: 'delivery', text: 'Free UK delivery from £50 (£2.99 under £50)' },

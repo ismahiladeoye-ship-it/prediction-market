@@ -46,6 +46,7 @@ describe('shop details', () => {
     expect(res.body).toMatchObject({ name: 'Get It Sourced', address: '', email: '', configured: false, returnPostage: 'customer' });
     // From the API settings (the test environment uses £20/£40 and no free threshold).
     expect(res.body.delivery).toEqual({ currency: 'gbp', standard: 20, express: 40, freeOver: null, countries: ['GB'] });
+    expect(res.body.klarnaMaxItemPrice).toBe(115);
   });
 
   it('is saved by admins and checked', async () => {

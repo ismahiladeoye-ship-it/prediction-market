@@ -56,6 +56,27 @@ describe('PaymentMethodSheet', () => {
     expect(onSelect).toHaveBeenCalledWith('apple_pay');
   });
 
+  it('greys out a method the shop will not take for these items, with the reason', () => {
+    const unavailable = { klarna: 'Only when every item is £115 or less' };
+    setup({ unavailable });
+    expect(screen.getByRole('radio', { name: /Klarna/ })).toBeDisabled();
+    expect(screen.getByText('Only when every item is £115 or less')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /PayPal/ })).toBeEnabled();
+  });
+
+  it('cannot confirm with a method that is unavailable', () => {
+    setup({ selected: 'klarna', unavailable: { klarna: 'Only when every item is £115 or less' } });
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  // Klarna's UK rules let a shop describe the instalments only in Klarna's
+  // approved words, beside its risk notice.
+  it('names Klarna without describing its credit terms', () => {
+    setup();
+    expect(screen.getByRole('radio', { name: /Klarna/ })).toBeEnabled();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/instal|interest/i);
+  });
+
   it('confirms and closes', () => {
     const { onSelect, onConfirm, onClose } = setup();
     fireEvent.click(screen.getByRole('radio', { name: /PayPal/ }));

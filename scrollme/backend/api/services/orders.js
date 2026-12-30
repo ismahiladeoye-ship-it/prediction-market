@@ -7,6 +7,7 @@ const { buildCartView } = require('../controllers/cartController');
 const { computeTotals, deliveryMethods } = require('./pricing');
 const { reserveStock, releaseStock } = require('./inventory');
 const { getProvider } = require('./payments');
+const { checkPaymentMethod } = require('./payments/methods');
 const { badRequest, conflict, HttpError } = require('../utils/httpError');
 const logger = require('../utils/logger');
 // Emails are sent in the background; they never hold up or fail an order.
@@ -36,7 +37,7 @@ const unlockCheckout = (userId) => User.updateOne({ _id: userId }, { $unset: { c
 
 const createOrderFromCart = async (user, { shippingAddress, deliveryMethod, paymentMethod = 'card' }) => {
   const config = getConfig();
-  if (!config.paymentMethods.includes(paymentMethod)) throw badRequest('That payment method is not available');
+  checkPaymentMethod(paymentMethod);
   if (!deliveryMethods().includes(deliveryMethod)) {
     throw badRequest('That delivery method is not available', [{ field: 'deliveryMethod', message: 'That delivery method is not available' }]);
   }
@@ -73,6 +74,7 @@ const placeOrder = async (user, { shippingAddress, deliveryMethod, paymentMethod
     unitPriceCents: l.unitPriceCents,
     lineTotalCents: l.unitPriceCents * l.quantity,
   }));
+  checkPaymentMethod(paymentMethod, items);
   const amounts = computeTotals(items, deliveryMethod);
 
   await reserveStock(items);

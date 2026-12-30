@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { HiChevronDown } from 'react-icons/hi2';
 import SectionHeading from './home/SectionHeading';
 import { useShopDetails } from '../context/ShopDetails';
-import { formatPrice } from '../utils/format';
+import { formatPrice, shortPrice } from '../utils/format';
 
 // e.g. "delivery is free on orders of £50.00 or more, and £2.99 below that",
 // from the API's delivery settings.
@@ -14,6 +14,9 @@ const deliveryCost = (d) => {
     ? `delivery is free on orders of ${formatPrice(d.freeOver)} or more, and ${formatPrice(d.standard)} below that`
     : `standard delivery costs ${formatPrice(d.standard)}`;
 };
+
+// Klarna is taken only while every item is at or under the API's limit.
+const klarna = (limit) => (limit ? `Klarna when every item in your bag is ${shortPrice(limit)} or less` : 'Klarna');
 
 // Delivery time and return postage come from Admin → Shop details.
 const faqData = (shop) => [
@@ -32,8 +35,9 @@ const faqData = (shop) => [
   },
   {
     question: 'What payment methods are accepted?',
-    answer:
-      'We accept credit and debit cards (Visa, Mastercard, American Express and more), Apple Pay and Klarna. Payments are processed securely by our payment provider; we never store your card details.',
+    answer: `We accept credit and debit cards (Visa, Mastercard, American Express and more) and Apple Pay, and ${klarna(
+      shop.klarnaMaxItemPrice
+    )}. Payments are processed securely by our payment provider; we never store your card details.`,
   },
   {
     question: "What if I'm not happy with my order?",

@@ -1,9 +1,10 @@
 const Order = require('../models/orderModel');
 const { createOrderFromCart, markOrderPaid, changeStatus } = require('../services/orders');
 const { getProvider } = require('../services/payments');
+const { checkPaymentMethod } = require('../services/payments/methods');
 const { fromCents } = require('../utils/money');
 const { getConfig } = require('../config/env');
-const { notFound, forbidden, conflict, badRequest } = require('../utils/httpError');
+const { notFound, forbidden, conflict } = require('../utils/httpError');
 const logger = require('../utils/logger');
 const { hasAdminAccess } = require('../middleware/authMiddleware');
 
@@ -126,10 +127,9 @@ exports.resumePayment = async (req, res) => {
     }
   }
   // The shopper may switch method (e.g. from PayPal to card) before paying.
-  if (req.body?.paymentMethod) {
-    if (!getConfig().paymentMethods.includes(req.body.paymentMethod)) throw badRequest('That payment method is not available');
-    order.payment.method = req.body.paymentMethod;
-  }
+  const method = req.body?.paymentMethod || order.payment.method || 'card';
+  checkPaymentMethod(method, order.items);
+  order.payment.method = method;
   // Never leave two payable sessions for one order.
   if (order.payment.sessionId && provider.expireSession) await provider.expireSession(order.payment.sessionId);
   // A new session must stay open at least 30 minutes (Stripe minimum), so the
