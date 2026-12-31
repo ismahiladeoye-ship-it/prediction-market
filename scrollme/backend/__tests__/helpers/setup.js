@@ -1,3 +1,4 @@
+const http = require('node:http');
 const mongoose = require('mongoose');
 const request = require('supertest');
 const { createApp } = require('../../api/app');
@@ -12,19 +13,24 @@ const TEST_MFA_SECRET = 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU';
 const isAdminRole = (roles = []) => roles.some((r) => r === 'admin' || r === 'super_admin');
 
 // Connects to this file's database and returns helpers bound to a fresh app.
+// The app's server stays open for the whole file. Left to itself, supertest opens
+// one per agent and closes it as soon as the agent's first answer arrives, which
+// cuts off requests sent at the same time that are still waiting to be picked up.
 const useTestApp = () => {
   const ctx = {};
   beforeAll(async () => {
     resetConfig();
     await mongoose.connect(process.env.MONGODB_URI);
     await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
-    ctx.app = createApp();
+    ctx.app = http.createServer(createApp());
+    await new Promise((resolve) => ctx.app.listen(0, resolve));
   });
   afterEach(async () => {
     const collections = await mongoose.connection.db.collections();
     await Promise.all(collections.map((c) => c.deleteMany({})));
   });
   afterAll(async () => {
+    await new Promise((resolve) => ctx.app.close(resolve));
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   });
