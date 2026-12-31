@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import LegalPage, { BusinessIdentity, ContactUsLink } from './LegalLayout';
 import { useShopDetails } from '../../context/ShopDetails';
-import { analyticsEnabled, openCookieSettings } from '../../utils/analytics';
+import { analyticsEnabled, openCookieSettings, visitCountEnabled } from '../../utils/analytics';
 
 // What the shop actually collects and why (UK GDPR). Keep this in step with the
 // code: cookies, browser storage and the services listed here are the real ones.
@@ -60,6 +60,9 @@ const Privacy = () => {
         <li>To provide your account and your orders: because it is needed for our contract with you.</li>
         <li>To keep order and payment records: because the law requires it.</li>
         <li>To answer your messages and keep the website secure: our legitimate interest in running the shop properly.</li>
+        {visitCountEnabled() && (
+          <li>To count visits without cookies: our legitimate interest in improving the shop. You can say no at any time (see below).</li>
+        )}
         <li>To send the newsletter: your consent, which you can withdraw at any time.</li>
       </ul>
 
@@ -88,6 +91,19 @@ const Privacy = () => {
           advertising or analytics cookies.
         </p>
       )}
+      {visitCountEnabled() && (
+        <p>
+          <strong>Cloudflare Web Analytics</strong> counts visits for us without cookies. It shows us which pages people open, which website
+          they came from, their country, whether they use a phone or a computer, their browser, and how fast our pages load, so we can
+          improve the shop. It keeps nothing on your device, doesn&apos;t follow you to other websites and isn&apos;t used for adverts.
+          Cloudflare receives your IP address when your browser sends the count and may process it outside the UK. To turn it off, press
+          Reject on our cookie notice:{' '}
+          <button type='button' className='link-button' onClick={openCookieSettings}>
+            open the cookie notice
+          </button>
+          .
+        </p>
+      )}
       <ul>
         <li>
           <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in, for 7 days, renewed while you use the site.
@@ -113,6 +129,9 @@ const Privacy = () => {
       <ul>
         <li>Stripe, which processes payments.</li>
         <li>The company that hosts our website and database, and our email provider, which sends order and account emails.</li>
+        {visitCountEnabled() && (
+          <li>Cloudflare, which counts visits for us without cookies, unless you press Reject on our cookie notice.</li>
+        )}
         {analyticsEnabled() && <li>Google, for Google Analytics, only if you accept analytics cookies.</li>}
         <li>Delivery companies, which receive your name, address and phone number to deliver your order.</li>
         <li>

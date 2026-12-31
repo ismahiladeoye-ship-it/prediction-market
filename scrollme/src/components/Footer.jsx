@@ -8,7 +8,7 @@ import { departmentLink, departments } from '../utils/taxonomy';
 import { subscribeAPI } from '../services/newsletter/newsletterService';
 import { getErrorMessage } from '../api/client';
 import { useShopDetails } from '../context/ShopDetails';
-import { analyticsEnabled, openCookieSettings } from '../utils/analytics';
+import { countingEnabled, openCookieSettings } from '../utils/analytics';
 
 const scroll = keyframes`
   from { transform: translateX(0); }
@@ -347,7 +347,7 @@ const Footer = () => {
             <li>
               <Link to='/privacy'>Privacy</Link>
             </li>
-            {analyticsEnabled() && (
+            {countingEnabled() && (
               <li>
                 <button type='button' onClick={openCookieSettings}>
                   Cookie settings

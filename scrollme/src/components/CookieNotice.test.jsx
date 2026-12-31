@@ -100,3 +100,39 @@ describe('CookieNotice with Google Analytics switched on', () => {
     expect(gaScripts()).toHaveLength(1);
   });
 });
+
+describe('CookieNotice with visits counted by Cloudflare', () => {
+  const OLD = { ga: process.env.REACT_APP_GA_ID, cf: process.env.REACT_APP_CF_ANALYTICS_TOKEN };
+
+  beforeEach(() => {
+    localStorage.clear();
+    process.env.REACT_APP_CF_ANALYTICS_TOKEN = '0123456789abcdef0123456789abcdef';
+    analytics._resetForTests();
+  });
+
+  afterEach(() => {
+    delete window.__cfBeacon;
+    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_CF_ANALYTICS_TOKEN: OLD.cf }).forEach(([name, value]) => {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    });
+  });
+
+  it('says so, and that Reject stops it, next to Google Analytics', () => {
+    process.env.REACT_APP_GA_ID = 'G-TEST1234';
+    renderWithProviders(<CookieNotice />);
+    expect(
+      screen.getByText(/We count visits without cookies and, with your OK, use Google Analytics .* Reject turns both off\. No adverts\./)
+    ).toBeInTheDocument();
+  });
+
+  it('offers the choice on its own too, without naming Google', () => {
+    delete process.env.REACT_APP_GA_ID;
+    renderWithProviders(<CookieNotice />);
+    expect(screen.getByText(/We also count visits, without cookies, .* Reject turns that off\. No adverts\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
+    expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('rejected');
+    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+  });
+});

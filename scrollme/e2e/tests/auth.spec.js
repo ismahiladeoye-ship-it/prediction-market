@@ -89,6 +89,8 @@ test.describe('accounts', () => {
 
     await page.goto('/login');
     await page.getByRole('link', { name: 'FORGOTTEN YOUR PASSWORD?' }).click();
+    // The sign-in page has an email box too, so wait for this page first.
+    await expect(page.getByRole('heading', { name: 'RESET PASSWORD' })).toBeVisible();
     await page.getByLabel('Email').fill(email);
     await page.getByRole('button', { name: 'SEND CODE' }).click();
     await expect(page.getByRole('status')).toContainText(`If ${email} has an account, we have sent it a 6-digit code`);
