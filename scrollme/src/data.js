@@ -19,7 +19,7 @@ export const storeConfig = {
     {
       id: 'footwear',
       title: 'Footwear, sourced',
-      subtitle: 'Fresh pairs, ready to ship',
+      subtitle: 'ASICS, Saucony, Nike and more',
       cta: 'Shop',
       link: '/products?category=shoes-boots',
       img: '/hero/footwear-owner.webp',
