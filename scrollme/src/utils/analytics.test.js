@@ -134,3 +134,116 @@ describe('Google Analytics', () => {
     set.mockRestore();
   });
 });
+
+describe('Cloudflare visit count', () => {
+  const TOKEN = '0123456789abcdef0123456789abcdef';
+  const OLD = { ga: process.env.REACT_APP_GA_ID, cf: process.env.REACT_APP_CF_ANALYTICS_TOKEN };
+  const scripts = () => document.head.querySelectorAll('script[src^="https://static.cloudflareinsights.com/"]');
+  // Cloudflare's script saves its settings here when it starts, then looks again
+  // before everything it sends and sends nothing if it finds nothing.
+  const cloudflareStarts = () => {
+    window.__cfBeacon = { token: TOKEN };
+  };
+  const wouldSend = () => Boolean(window.__cfBeacon);
+
+  beforeEach(() => {
+    localStorage.clear();
+    scripts().forEach((s) => s.remove());
+    delete window.__cfBeacon;
+    delete document.referrer;
+    window.history.pushState({}, '', '/shoes/p1');
+    delete process.env.REACT_APP_GA_ID;
+    process.env.REACT_APP_CF_ANALYTICS_TOKEN = TOKEN;
+    analytics._resetForTests();
+  });
+
+  afterAll(() => {
+    delete window.__cfBeacon;
+    delete document.referrer;
+    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_CF_ANALYTICS_TOKEN: OLD.cf }).forEach(([name, value]) => {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    });
+  });
+
+  it.each([undefined, '', 'G-JW12345', '<script>', `${TOKEN}0`])('does nothing until it is switched on (%s)', (value) => {
+    if (value === undefined) delete process.env.REACT_APP_CF_ANALYTICS_TOKEN;
+    else process.env.REACT_APP_CF_ANALYTICS_TOKEN = value;
+    analytics.countVisits(false);
+    expect(scripts()).toHaveLength(0);
+    expect(analytics.countingEnabled()).toBe(false);
+  });
+
+  it('counts from the first page without waiting for Accept, and adds the script once', () => {
+    analytics.countVisits(false);
+    analytics.countVisits(false);
+    analytics.acceptAnalytics();
+    expect(scripts()).toHaveLength(1);
+    expect(scripts()[0].type).toBe('module');
+    expect(JSON.parse(scripts()[0].getAttribute('data-cf-beacon'))).toEqual({ token: TOKEN });
+    cloudflareStarts();
+    expect(wouldSend()).toBe(true);
+  });
+
+  it('stops at once on Reject, and starts again on Accept', () => {
+    analytics.countVisits(false);
+    cloudflareStarts();
+    analytics.rejectAnalytics();
+    expect(wouldSend()).toBe(false);
+    analytics.acceptAnalytics();
+    expect(wouldSend()).toBe(true);
+  });
+
+  it('stays off if Reject is pressed before the script has arrived', () => {
+    analytics.countVisits(false);
+    analytics.rejectAnalytics();
+    cloudflareStarts();
+    expect(wouldSend()).toBe(false);
+  });
+
+  it('never loads for someone who already said no, until they press Accept', () => {
+    localStorage.setItem(analytics.CONSENT_KEY, 'rejected');
+    analytics.countVisits(false);
+    expect(scripts()).toHaveLength(0);
+    analytics.acceptAnalytics();
+    expect(scripts()).toHaveLength(1);
+  });
+
+  it('leaves out staff, and stops when a member of staff signs in', () => {
+    analytics.countVisits(true);
+    analytics.acceptAnalytics();
+    expect(scripts()).toHaveLength(0);
+    analytics.countVisits(false);
+    cloudflareStarts();
+    expect(wouldSend()).toBe(true);
+    analytics.countVisits(true);
+    expect(wouldSend()).toBe(false);
+  });
+
+  it('never counts the staff pages', () => {
+    window.history.pushState({}, '', '/admin/orders');
+    analytics.countVisits(false);
+    expect(scripts()).toHaveLength(0);
+    window.history.pushState({}, '', '/');
+    analytics.countVisits(false);
+    cloudflareStarts();
+    window.history.pushState({}, '', '/admin');
+    expect(wouldSend()).toBe(false);
+  });
+
+  it('does not take someone coming back from the payment page for a new visit', () => {
+    analytics.countVisits(false);
+    expect(document.referrer).toBe('');
+    analytics._resetForTests();
+    window.history.pushState({}, '', '/orders/1?checkout=success');
+    analytics.countVisits(false);
+    expect(document.referrer).toBe(`${window.location.origin}/`);
+  });
+
+  it('leaves the shop alone when the browser will not allow the off switch', () => {
+    const define = jest.spyOn(Reflect, 'defineProperty').mockReturnValue(false);
+    expect(() => analytics.countVisits(false)).not.toThrow();
+    expect(scripts()).toHaveLength(0);
+    define.mockRestore();
+  });
+});

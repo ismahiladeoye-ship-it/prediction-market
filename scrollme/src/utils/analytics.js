@@ -1,17 +1,29 @@
-// Google Analytics 4, only for visitors who press Accept on the cookie notice.
+// Counting visitors, two ways. Each is off until its setting is added in Vercel and
+// the shop is redeployed.
 //
-// Turn it on by setting REACT_APP_GA_ID (the "G-..." Measurement ID from
-// Google Analytics > Admin > Data streams) in Vercel and redeploying. Without
-// it nothing loads and the cookie notice stays the simple "OK" version.
+// Google Analytics 4 (REACT_APP_GA_ID, the "G-..." Measurement ID from Google
+// Analytics > Admin > Data streams): only for visitors who press Accept on the
+// cookie notice. Nothing from Google is fetched before that. Besides page views it
+// counts four shopping steps: product seen, added to bag, checkout started, order
+// paid. Those say what was bought, never who by: no names, emails, addresses or
+// phone numbers.
 //
-// Nothing from Google is fetched before consent, and shop staff pages (/admin)
-// are never measured. Besides page views it counts four shopping steps: product
-// seen, added to bag, checkout started, order paid. Those say what was bought,
-// never who by: no names, emails, addresses or phone numbers.
+// Cloudflare Web Analytics (REACT_APP_CF_ANALYTICS_TOKEN, the 32-character token in
+// the snippet from Cloudflare > Web Analytics > Manage site): counts visits without
+// cookies or anything else kept on the visitor's device. UK rules let a shop count
+// like that without asking first, as long as it says so and stops for anyone who
+// objects, so it runs until someone presses Reject. Signed-in staff are not counted.
+//
+// Neither counts the staff pages (/admin). With both off, the cookie notice stays
+// the simple "OK" version.
 
 // Read when used (the build writes the value in), so tests can set it.
 export const gaId = () => (process.env.REACT_APP_GA_ID || '').trim();
 export const analyticsEnabled = () => /^G-[A-Z0-9]{4,}$/.test(gaId());
+const cloudflareToken = () => (process.env.REACT_APP_CF_ANALYTICS_TOKEN || '').trim();
+export const visitCountEnabled = () => /^[0-9a-f]{32}$/i.test(cloudflareToken());
+// Either one on means there is a choice to make on the cookie notice.
+export const countingEnabled = () => analyticsEnabled() || visitCountEnabled();
 
 // Remembers the visitor's choice on this device: 'accepted' or 'rejected'.
 export const CONSENT_KEY = 'gis-cookie-consent';
@@ -104,10 +116,43 @@ const clearGaCookies = () => {
     );
 };
 
+let staff = false;
+let counterAdded = false;
+const mayCount = () => !staff && !notMeasured(window.location.pathname) && getConsent() !== 'rejected';
+
+// Starts Cloudflare's count. Safe to call on every page: it adds the script once.
+export const countVisits = (isStaff = staff) => {
+  staff = isStaff;
+  if (!visitCountEnabled() || counterAdded || !mayCount()) return;
+  // Cloudflare's script reads window.__cfBeacon before everything it sends, and sends
+  // nothing when that is empty. So this is the off switch: it stops the count at once
+  // after Reject or a staff sign-in, without reloading the page.
+  let settings;
+  const hasSwitch = Reflect.defineProperty(window, '__cfBeacon', {
+    configurable: true,
+    get: () => (mayCount() ? settings : undefined),
+    set: (value) => {
+      settings = value;
+    },
+  });
+  if (!hasSwitch) return;
+  counterAdded = true;
+  // Coming back from the payment page is not a new visit.
+  if (new URLSearchParams(window.location.search).has('checkout')) {
+    Reflect.defineProperty(document, 'referrer', { configurable: true, value: `${window.location.origin}/` });
+  }
+  const s = document.createElement('script');
+  s.type = 'module';
+  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.dataset.cfBeacon = JSON.stringify({ token: cloudflareToken() });
+  document.head.appendChild(s);
+};
+
 export const acceptAnalytics = () => {
   saveConsent('accepted');
   loadAnalytics();
   pauseFor(window.location.pathname);
+  countVisits();
 };
 
 export const rejectAnalytics = () => {
@@ -161,4 +206,6 @@ export const _resetForTests = () => {
   choice = null;
   waiting = [];
   counted.clear();
+  staff = false;
+  counterAdded = false;
 };

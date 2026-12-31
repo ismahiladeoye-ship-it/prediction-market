@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
-import { OPEN_COOKIE_SETTINGS, acceptAnalytics, analyticsEnabled, getConsent, rejectAnalytics } from '../utils/analytics';
+import {
+  OPEN_COOKIE_SETTINGS,
+  acceptAnalytics,
+  analyticsEnabled,
+  countingEnabled,
+  getConsent,
+  rejectAnalytics,
+  visitCountEnabled,
+} from '../utils/analytics';
 
 // Remembers on this device that the simple notice was dismissed.
 export const COOKIE_NOTICE_KEY = 'gis-cookie-notice';
@@ -67,6 +75,12 @@ const Actions = styled.div`
   }
 `;
 
+const countingText = () => {
+  if (!visitCountEnabled()) return 'With your OK, we also use Google Analytics to see how people use the site.';
+  if (!analyticsEnabled()) return 'We also count visits, without cookies, to see how people use the site. Reject turns that off.';
+  return 'We count visits without cookies and, with your OK, use Google Analytics to see how people use the site. Reject turns both off.';
+};
+
 const dismissedSimple = () => {
   try {
     return localStorage.getItem(COOKIE_NOTICE_KEY) === 'ok';
@@ -75,13 +89,15 @@ const dismissedSimple = () => {
   }
 };
 
-const needsAnswer = () => (analyticsEnabled() ? getConsent() === null : !dismissedSimple());
+const needsAnswer = () => (countingEnabled() ? getConsent() === null : !dismissedSimple());
 
 // First-visit cookie notice (Privacy page, "Cookies and storage on your device").
-// Without Google Analytics switched on (REACT_APP_GA_ID) the shop only uses the
-// cookies it needs, which need no consent under UK rules, so it just tells people.
-// With it switched on, it asks first: Accept or Reject, equally easy, and Google
-// Analytics only loads after Accept. "Cookie settings" in the footer reopens it.
+// With no visitor counting switched on (see utils/analytics.js) the shop only uses
+// the cookies it needs, which need no consent under UK rules, so it just tells
+// people. Otherwise it offers Accept or Reject, equally easy: Google Analytics only
+// loads after Accept, and Reject also stops Cloudflare's cookie-free count, which
+// has to say it is there and be easy to refuse. "Cookie settings" in the footer
+// reopens it.
 const CookieNotice = () => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -114,12 +130,9 @@ const CookieNotice = () => {
   return (
     <Card className='light-scope' aria-labelledby='cookie-notice-title'>
       <h2 id='cookie-notice-title'>Cookies</h2>
-      {analyticsEnabled() ? (
+      {countingEnabled() ? (
         <>
-          <p>
-            We use cookies to keep you signed in and save your bag. With your OK, we also use Google Analytics to see how people use the
-            site. No adverts.
-          </p>
+          <p>We use cookies to keep you signed in and save your bag. {countingText()} No adverts.</p>
           <Actions>
             <button type='button' onClick={() => choose(true)}>
               ACCEPT
