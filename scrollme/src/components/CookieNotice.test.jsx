@@ -56,6 +56,22 @@ describe('CookieNotice with Google Analytics switched on', () => {
     expect(gaScripts()).toHaveLength(1);
   });
 
+  it('refuses everything to do with adverts before Google starts counting', () => {
+    window.history.pushState({}, '', '/orders/1?checkout=success');
+    renderWithProviders(<CookieNotice />);
+    fireEvent.click(screen.getByRole('button', { name: 'ACCEPT' }));
+    window.history.pushState({}, '', '/');
+    const sent = window.dataLayer.map((entry) => Array.from(entry));
+    const start = sent.findIndex(([command]) => command === 'js');
+    expect(sent.slice(0, start)).toEqual([
+      ['consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' }],
+      ['set', 'allow_google_signals', false],
+      ['set', 'allow_ad_personalization_signals', false],
+      ['set', 'ignore_referrer', true],
+    ]);
+    expect(sent[start + 1]).toEqual(['config', 'G-TEST1234']);
+  });
+
   it('Reject keeps Google Analytics off and is remembered', () => {
     const { unmount } = renderWithProviders(<CookieNotice />);
     fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
