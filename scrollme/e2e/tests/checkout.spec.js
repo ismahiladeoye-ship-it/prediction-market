@@ -83,7 +83,7 @@ test.describe('cart and checkout', () => {
     const { text } = await lastEmail(request, email, /Order confirmed/);
     await other.goto(text.match(/View your order: (\S+)/)[1]);
     await expect(other).toHaveURL(orderUrl);
-    await expect(other.getByTestId('order-status')).toHaveText('Paid');
+    await expect(other.getByTestId('order-status')).toHaveText('Waiting to be sourced');
   });
 
   test('signing in half-way keeps the bag and comes back to checkout', async ({ page, request }) => {
@@ -131,7 +131,7 @@ test.describe('cart and checkout', () => {
 
     await expect(page).toHaveURL(/\/orders\/.+checkout=success/);
     await expect(page.getByText('Your payment was received')).toBeVisible();
-    await expect(page.getByTestId('order-status')).toHaveText('Paid');
+    await expect(page.getByTestId('order-status')).toHaveText('Waiting to be sourced');
     const orderNumber = (await page.getByRole('heading', { name: /^ORDER GIS-/ }).textContent()).replace('ORDER ', '').trim();
 
     await page.goto('/account');

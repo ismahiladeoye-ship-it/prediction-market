@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
+// Shown to customers and staff as: awaiting payment, waiting to be sourced (paid),
+// sourced (processing), out for delivery (shipped), delivered, cancelled, refunded.
 const STATUSES = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
 // Allowed status changes. Anything else is rejected by the order service.

@@ -141,12 +141,12 @@ const orderConfirmation = (order, shop) =>
     shop,
     heading: `Thanks for your order, ${firstName(order.shippingAddress.fullName)}`,
     blocks: [
-      { text: `We've received your payment for order ${order.orderNumber} and we're getting it ready.` },
+      { text: `We've received your payment for order ${order.orderNumber}. Next, we'll source it for you.` },
       { rows: itemRows(order) },
       { rows: totalRows(order), total: true },
       { text: 'Delivering to:' },
       { lines: addressLines(order.shippingAddress) },
-      { text: `Delivery usually takes ${shop.deliveryEstimate}. We'll email you when your order is on its way.` },
+      { text: `Delivery usually takes ${shop.deliveryEstimate}. We'll email you when your order is out for delivery.` },
       {
         text: `Changed your mind? You can cancel within 14 days of receiving your order, and we accept returns of unused items within 30 days. See ${appUrl(
           '/returns'
@@ -160,9 +160,9 @@ const orderConfirmation = (order, shop) =>
 const orderShipped = (order, shop) =>
   render({
     shop,
-    heading: `Your order is on its way`,
+    heading: 'Your order is out for delivery',
     blocks: [
-      { text: `Good news, ${firstName(order.shippingAddress.fullName)}: order ${order.orderNumber} has been sent.` },
+      { text: `Good news, ${firstName(order.shippingAddress.fullName)}: order ${order.orderNumber} is out for delivery.` },
       ...(order.trackingNumber ? [{ text: `Tracking number: ${order.trackingNumber}` }] : []),
       { rows: itemRows(order) },
       { text: 'Delivering to:' },
@@ -226,7 +226,7 @@ const notifyOrderPaid = async (order) => {
 
 // Shipped and refunded orders: tell the customer.
 const notifyOrderStatus = async (order) => {
-  const templates = { shipped: ['shipped', orderShipped, 'Your order is on its way'], refunded: ['refunded', orderRefunded, 'Refund issued'] };
+  const templates = { shipped: ['shipped', orderShipped, 'Your order is out for delivery'], refunded: ['refunded', orderRefunded, 'Refund issued'] };
   const entry = templates[order.status];
   if (!entry) return;
   const [key, template, subject] = entry;

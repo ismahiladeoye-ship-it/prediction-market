@@ -35,8 +35,9 @@ const Delivery = () => {
 
       <h2>Tracking</h2>
       <p>
-        We email you when your order is on its way, with a tracking number when there is one. The link in your order email shows your
-        order&apos;s progress at any time. If you have an account, you can also find it under <Link to='/account'>Account</Link>.
+        Your order goes through four steps: waiting to be sourced, sourced, out for delivery and delivered. We email you when it&apos;s out
+        for delivery, with a tracking number when there is one. The link in your order email shows which step it&apos;s on at any time. If
+        you have an account, you can also find it under <Link to='/account'>Account</Link>.
       </p>
 
       <h2>If something goes wrong</h2>

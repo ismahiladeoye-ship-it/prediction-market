@@ -81,7 +81,7 @@ The legal pages (`src/pages/legal/`) are drafts written for a UK consumer shop f
 ## Messages and order emails
 
 - *Admin → Messages* lists contact-page questions and sourcing requests. Each is also emailed to the contact email (or `NOTIFY_EMAIL`) with a link to answer it. Answers are written there and sent from `MAIL_FROM`, so customers never see the owner's own address; the message is then marked *Replied* and keeps the answer. If an answer doesn't send, the page says so and the message stays *New*.
-- Customers are emailed when an order is paid (confirmation with the 14-day cancellation information), when it is marked *Shipped* (include the tracking number) and when it is marked *Refunded*. Each email is sent once per order; you get a new-order alert at the same time as the confirmation.
+- Customers are emailed when an order is paid (confirmation with the 14-day cancellation information), when it is marked *Out for delivery* (include the tracking number) and when it is marked *Refunded*. Each email is sent once per order; you get a new-order alert at the same time as the confirmation.
 - Emails need `SMTP_URL`. A failed send never stops an order; it is logged as `email_failed` (search the API logs for it). Nothing is retried automatically, so contact the customer if one failed.
 
 ## Home page cover images

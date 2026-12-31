@@ -93,6 +93,6 @@ Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` 
 | `GET /api/admin/order-book?month=YYYY-MM` | A | Order book: a month's paid orders (by payment date, UK time) broken down by product and size with sales and current stock, cancelled/refunded totals, stock on hand, and the 12 months up to it. Defaults to the current month |
 | `POST /api/product/add`, `PUT /api/product/update/:id`, `DELETE /api/product/delete/:id` | A | Original endpoints, now admin-only |
 
-Order statuses: `pending_payment → paid → processing → shipped → delivered`, with `cancelled` (stock returned) and `refunded` where allowed.
+Order statuses: `pending_payment → paid → processing → shipped → delivered`, with `cancelled` (stock returned) and `refunded` where allowed. The shop shows them as *Awaiting payment → Waiting to be sourced → Sourced → Out for delivery → Delivered* (`ORDER_STATUS_LABELS` in `src/utils/format.js`).
 
 Errors are JSON: `{ "message": "...", "details": [{ "field", "message" }] }`.
