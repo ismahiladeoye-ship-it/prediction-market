@@ -36,24 +36,35 @@ test.describe('administration', () => {
     await customer.getByLabel('Security code').fill('123');
     await customer.getByLabel('Name on card').fill('John Doe');
     await customer.getByRole('button', { name: /^Pay / }).click();
-    await expect(customer.getByTestId('order-status')).toHaveText('Paid');
+    await expect(customer.getByTestId('order-status')).toHaveText('Waiting to be sourced');
     const orderNumber = (await customer.getByRole('heading', { name: /^ORDER GIS-/ }).textContent()).replace('ORDER ', '').trim();
 
-    // The admin ships it with a tracking number.
+    // The admin sources it, then sends it out with a tracking number.
     await login(page, ADMIN);
     await page.goto('/admin');
     await expect(page.getByText('Orders to fulfil')).toBeVisible();
     await page.goto(`/admin/orders?q=${orderNumber}`);
     await page.getByRole('button', { name: 'Manage' }).click();
-    await page.getByLabel('New status').selectOption('shipped');
+    await page.getByLabel('New status').selectOption({ label: 'Sourced' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Order marked Sourced')).toBeVisible();
+    await customer.reload();
+    await expect(customer.getByTestId('order-status')).toHaveText('Sourced');
+    await page.getByLabel('New status').selectOption({ label: 'Out for delivery' });
     await page.getByLabel('Tracking number').fill('1Z999AA10123456784');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Order marked Shipped')).toBeVisible();
+    await expect(page.getByText('Order marked Out for delivery')).toBeVisible();
 
     // The customer sees the tracking update.
     await customer.reload();
-    await expect(customer.getByTestId('order-status')).toHaveText('Shipped');
+    await expect(customer.getByTestId('order-status')).toHaveText('Out for delivery');
     await expect(customer.getByText('1Z999AA10123456784')).toBeVisible();
+
+    await page.getByLabel('New status').selectOption({ label: 'Delivered' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Order marked Delivered')).toBeVisible();
+    await customer.reload();
+    await expect(customer.getByTestId('order-status')).toHaveText('Delivered');
 
     // The sale shows in this month's order book, and in its spreadsheet.
     await page.goto('/admin/order-book');

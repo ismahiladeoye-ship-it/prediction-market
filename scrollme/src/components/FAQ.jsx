@@ -31,7 +31,7 @@ const faqData = (shop) => [
   {
     question: 'How do I track my order?',
     answer:
-      "We email you when your order is on its way, with a tracking number. The link in your order email opens your order at any time, with its status, tracking number and full history. If you have an account, sign in and open 'Account' to see every order you've placed.",
+      "Your order goes through four steps: waiting to be sourced, sourced, out for delivery and delivered. We email you when it's out for delivery, with a tracking number when there is one. The link in your order email shows which step it's on at any time. If you have an account, sign in and open 'Account' to see every order you've placed.",
   },
   {
     question: 'Do I need an account to buy?',

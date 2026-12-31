@@ -318,8 +318,8 @@ describe('order emails', () => {
     await markOrderPaid(order._id, { reference: 'pi_2' });
     const agent = await adminAgent();
     await agent.patch(`/api/admin/orders/${order._id}/status`).send({ status: 'shipped', trackingNumber: '1Z999AA10123456784' });
-    await waitFor(() => sentTo(order.email).some((m) => m.subject.startsWith('Your order is on its way')));
-    const shipped = sentTo(order.email).find((m) => m.subject.startsWith('Your order is on its way'));
+    await waitFor(() => sentTo(order.email).some((m) => m.subject.startsWith('Your order is out for delivery')));
+    const shipped = sentTo(order.email).find((m) => m.subject.startsWith('Your order is out for delivery'));
     expect(shipped.text).toContain('Tracking number: 1Z999AA10123456784');
 
     await agent.patch(`/api/admin/orders/${order._id}/status`).send({ status: 'refunded' });

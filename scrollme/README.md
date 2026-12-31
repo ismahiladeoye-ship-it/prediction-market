@@ -25,7 +25,7 @@
 - [x] **Cart**: sizes, stock checks; prices, tax and delivery always computed on the server.
 - [x] **Checkout**: delivery address and method, then a *Secure Payment* sheet — Apple Pay, card, PayPal, Klarna, Google Pay — paid through **Stripe Checkout in test mode**.
 - [x] **Orders**: confirmation, history, status tracking, cancellation of unpaid orders; stock reserved at checkout and released if payment is abandoned.
-- [x] **Contact and legal**: contact page with *Find me an item* sourcing requests (saved to *Admin → Messages* and emailed to you), Terms, Privacy, Returns & refunds and Delivery pages filled from *Admin → Shop details*, and order confirmation, shipped and refund emails.
+- [x] **Contact and legal**: contact page with *Find me an item* sourcing requests (saved to *Admin → Messages* and emailed to you), Terms, Privacy, Returns & refunds and Delivery pages filled from *Admin → Shop details*, and order confirmation, out-for-delivery and refund emails.
 - [x] **Administration**: **two-factor sign-in for admins** (authenticator app + one-time recovery codes), dashboard, product management (create/edit/hide, stock, photo uploads), **bulk upload from a spreadsheet with photos** (preview, update by SKU), order fulfilment with status lifecycle and tracking numbers, **home page cover images** you change yourself (upload photos, headings, buttons), and a monthly **order book** (what sold by product and size, sales, stock left, month-by-month totals, CSV download).
 - [ ] Email notifications for orders, reviews, discounts, multi-language — not in scope yet.
 

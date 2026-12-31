@@ -23,11 +23,13 @@ export const humanize = (slug = '') =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 
+// An order's steps, as customers and staff see them. The names on the left are
+// how they are saved, so orders placed before a rename keep working.
 export const ORDER_STATUS_LABELS = {
   pending_payment: 'Awaiting payment',
-  paid: 'Paid',
-  processing: 'Processing',
-  shipped: 'Shipped',
+  paid: 'Waiting to be sourced',
+  processing: 'Sourced',
+  shipped: 'Out for delivery',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
   refunded: 'Refunded',
@@ -35,7 +37,7 @@ export const ORDER_STATUS_LABELS = {
 
 export const ORDER_STATUS_COLORS = {
   pending_payment: 'orange',
-  paid: 'green',
+  paid: 'yellow',
   processing: 'blue',
   shipped: 'purple',
   delivered: 'green',

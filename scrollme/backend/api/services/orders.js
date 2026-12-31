@@ -226,7 +226,7 @@ const changeStatus = async (order, status, { by, note, trackingNumber } = {}) =>
   if (order.status === status) return order;
   const from = order.status;
   const allowed = Order.TRANSITIONS[from] || [];
-  if (!allowed.includes(status)) throw conflict(`Cannot change an order from ${from} to ${status}`);
+  if (!allowed.includes(status)) throw conflict("This order can't move to that step now. Refresh the page to see where it is.");
   const release = (status === 'cancelled' || status === 'refunded') && order.stockReserved && !['shipped', 'delivered'].includes(from);
   const set = { status };
   if (release) set.stockReserved = false;
