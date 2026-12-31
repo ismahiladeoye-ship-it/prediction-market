@@ -130,7 +130,10 @@ const AdminShopDetails = () => {
           <FormControl>
             <FormLabel>Contact email</FormLabel>
             <Input type='email' value={values.email} onChange={set('email')} maxLength={254} />
-            <FormHelperText>Shown to customers. New orders and messages are sent here too.</FormHelperText>
+            <FormHelperText>
+              Shown to customers, so they can write to you. Order and message alerts come here too, unless you&apos;ve set up a private
+              address for them.
+            </FormHelperText>
           </FormControl>
           <FormControl>
             <FormLabel>Phone</FormLabel>

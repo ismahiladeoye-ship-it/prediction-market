@@ -169,6 +169,8 @@ const ContactUs = () => {
   // "?type=price&item=…" comes from a price-on-request product's button.
   const askedKind = ['sourcing', 'price'].includes(params.get('type')) ? params.get('type') : 'general';
   const askedItem = askedKind === 'price' ? (params.get('item') || '').slice(0, 200) : '';
+  // "?about=…" comes from the "Write back" button in our answers.
+  const about = (params.get('about') || '').slice(0, 200);
   const blank = () => ({
     kind: askedKind,
     name: user?.isAuthenticated ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '',
@@ -178,7 +180,7 @@ const ContactUs = () => {
     item: askedItem,
     size: '',
     budget: '',
-    message: askedItem ? `Hi, please could you send me a price for the ${askedItem}.` : '',
+    message: askedItem ? `Hi, please could you send me a price for the ${askedItem}.` : about ? `About the ${about}:\n` : '',
     website: '',
   });
   const [form, setForm] = useState(blank);

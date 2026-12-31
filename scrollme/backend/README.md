@@ -86,7 +86,8 @@ Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` 
 | `GET /api/site/business` | — | Shop details (name, legal name, address, email, phone, company/VAT numbers, delivery time, return postage, socials) and the delivery terms from the API settings |
 | `PUT /api/admin/business` | A | Save the shop details |
 | `POST /api/contact` | — | Contact page: `{ kind: general\|sourcing, name, email, phone?, orderNumber?, item?, size?, budget?, message }`; saved and emailed to the shop. 5 per hour per IP; a filled hidden `website` field is accepted and ignored |
-| `GET /api/admin/messages?status=new\|replied\|closed\|all`, `PATCH /api/admin/messages/:id` | A | Contact messages and their status |
+| `GET /api/admin/messages?status=new\|replied\|closed\|all` (or `?id=` for one), `PATCH /api/admin/messages/:id` | A | Contact messages and their status |
+| `POST /api/admin/messages/:id/replies` | A | Emails `{ text }` to the customer from the shop's address, keeps it with the message and marks it replied; `502` (and nothing saved) if the email didn't send |
 | `GET /api/site/home` | — | Home page cover images `{ heroSlides, heroMono }`; `heroSlides` is `null` until an admin saves some (the storefront then shows its starter slides) |
 | `PUT /api/admin/home`, `DELETE /api/admin/home` | A | Save the cover images (1–6 slides: `image` uploaded or https, `title`, `subtitle`, `cta`, `link` to a page on the shop starting with `/`, `focus` top/center/bottom; plus `heroMono`), or go back to the starter ones |
 | `GET /api/admin/order-book?month=YYYY-MM` | A | Order book: a month's paid orders (by payment date, UK time) broken down by product and size with sales and current stock, cancelled/refunded totals, stock on hand, and the 12 months up to it. Defaults to the current month |

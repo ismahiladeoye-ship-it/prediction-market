@@ -21,3 +21,8 @@ describe('ContactUs price requests', () => {
     expect(sendContactMessageAPI.mock.calls[0][0]).toMatchObject({ kind: 'price', item: 'Louis Vuitton Toiletry Pouch', name: 'Ada Lovelace' });
   });
 });
+
+it('names the item when someone writes back from one of our answers', () => {
+  renderWithProviders(<ContactUs />, { route: '/contact-us?about=Dior%20B30%20Trainers%2C%20size%208' });
+  expect(screen.getByDisplayValue('About the Dior B30 Trainers, size 8:')).toBeInTheDocument();
+});

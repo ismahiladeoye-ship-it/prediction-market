@@ -42,7 +42,8 @@ const shopFooterLines = (shop) =>
   ].filter(Boolean);
 
 // One email, as plain text and simple HTML. Blocks are { text } paragraphs,
-// { lines } (address-like) or { rows: [[label, value], ...] }; all escaped.
+// { lines } (address-like), { quote } (what someone wrote to us) or
+// { rows: [[label, value], ...] }; all escaped.
 const render = ({ shop, heading, blocks, button }) => {
   const footer = shopFooterLines(shop);
   const text = [
@@ -51,6 +52,7 @@ const render = ({ shop, heading, blocks, button }) => {
     ...blocks.flatMap((b) => {
       if (b.rows) return [...b.rows.map(([l, v]) => `${l}  ${v}`), ''];
       if (b.lines) return [...b.lines, ''];
+      if (b.quote) return [...b.quote.split('\n').map((l) => `> ${l}`), ''];
       return [b.text, ''];
     }),
     ...(button ? [`${button.label}: ${button.url}`, ''] : []),
@@ -70,6 +72,12 @@ const render = ({ shop, heading, blocks, button }) => {
         .join('')}</table>`;
     }
     if (b.lines) return `<p style="margin:0 0 18px;line-height:1.5">${b.lines.map(escapeHtml).join('<br>')}</p>`;
+    if (b.quote) {
+      return `<blockquote style="margin:0 0 18px;padding:0 0 0 14px;border-left:3px solid #ddd;color:#555;line-height:1.5">${b.quote
+        .split('\n')
+        .map(escapeHtml)
+        .join('<br>')}</blockquote>`;
+    }
     return `<p style="margin:0 0 18px;line-height:1.5">${escapeHtml(b.text)}</p>`;
   };
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;color:#111">
@@ -234,7 +242,9 @@ const notifyOrderStatus = async (order) => {
   }
 };
 
-// A contact-page message: alert the owner; replying goes straight to the sender.
+// A contact-page message: alert the owner, with a link to answer it in Admin.
+// No reply address: an answer from the owner's own inbox would show it to the
+// customer, so answers go out from the shop (sendMessageReply).
 const notifyNewMessage = async (msg) => {
   try {
     const shop = await getShopDetails();
@@ -255,14 +265,15 @@ const notifyNewMessage = async (msg) => {
           ],
         },
         { text: msg.message },
-        { text: 'Reply to this email to answer them directly.' },
+        {
+          text: `Press the button to answer. Your answer goes out from ${shop.name}, so they never see your own email address. Please don't press Reply on this email: it won't reach them.`,
+        },
       ],
-      button: { label: 'Open in admin', url: appUrl('/admin/messages') },
+      button: { label: 'Answer this message', url: appUrl(`/admin/messages?message=${msg._id}`) },
     });
     await send(
       {
         to: await notifyAddress(),
-        replyTo: msg.email,
         subject: priceAsk ? `Price request: ${msg.item}` : sourcing ? `New sourcing request: ${msg.item}` : `New message from ${msg.name}`,
         ...content,
       },
@@ -270,6 +281,51 @@ const notifyNewMessage = async (msg) => {
     );
   } catch (err) {
     logger.error('email_failed', { kind: 'new_message_alert', messageId: String(msg._id), err });
+  }
+};
+
+const messageReplySubject = (msg, shop) => {
+  if (msg.kind === 'price') return `Your price request: ${msg.item}`;
+  if (msg.kind === 'sourcing') return `Your request: ${msg.item}`;
+  return `Re: your message to ${shop.name}`;
+};
+
+const messageReply = (msg, text, shop) => {
+  const asked = new Date(msg.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
+  const about = msg.item && !msg.message.includes(msg.item) ? `${msg.item}\n` : '';
+  return render({
+    shop,
+    heading: `Hi ${firstName(msg.name)},`,
+    blocks: [
+      ...text.split(/\n\s*\n/).map((paragraph) => ({ lines: paragraph.split('\n') })),
+      { text: `You wrote on ${asked}:` },
+      { quote: `${about}${msg.message}` },
+      {
+        text: shop.email
+          ? 'Want to write back? Reply to this email or use the button.'
+          : "Want to write back? Please use the button, as we can't see replies to this email.",
+      },
+    ],
+    button: { label: 'Write back', url: appUrl(`/contact-us${msg.item ? `?about=${encodeURIComponent(msg.item)}` : ''}`) },
+  });
+};
+
+// An answer from Admin → Messages, sent to the customer from the shop's own
+// address. Resolves to whether it went; the admin waits for this one.
+const sendMessageReply = async (msg, text) => {
+  try {
+    const shop = await getShopDetails();
+    const { delivered } = await mailer.sendMail({
+      to: msg.email,
+      replyTo: shop.email || undefined,
+      subject: messageReplySubject(msg, shop),
+      ...messageReply(msg, text, shop),
+    });
+    // Without a mail server, local development logs the email instead.
+    return delivered || !getConfig().isProd;
+  } catch (err) {
+    logger.error('email_failed', { kind: 'message_reply', messageId: String(msg._id), err });
+    return false;
   }
 };
 
@@ -321,6 +377,7 @@ module.exports = {
   notifyOrderPaid: (order) => afterResponse(notifyOrderPaid(order)),
   notifyOrderStatus: (order) => afterResponse(notifyOrderStatus(order)),
   notifyNewMessage: (msg) => afterResponse(notifyNewMessage(msg)),
+  sendMessageReply,
   sendPriceSyncReport,
   render,
   escapeHtml,

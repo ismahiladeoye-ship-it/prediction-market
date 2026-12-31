@@ -15,6 +15,15 @@ const contactMessageSchema = new mongoose.Schema(
     message: { type: String, required: true },
     status: { type: String, enum: ['new', 'replied', 'closed'], default: 'new', index: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Answers sent from Admin → Messages, oldest first.
+    replies: [
+      {
+        _id: false,
+        text: { type: String, required: true },
+        sentAt: { type: Date, required: true },
+        adminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      },
+    ],
   },
   { timestamps: true }
 );

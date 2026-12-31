@@ -66,6 +66,7 @@ export const ADMIN_ENDPOINTS = {
   BUSINESS: `${API_BASE_URL}/admin/business`,
   MESSAGES: `${API_BASE_URL}/admin/messages`,
   MESSAGE: (messageId) => `${API_BASE_URL}/admin/messages/${messageId}`,
+  MESSAGE_REPLIES: (messageId) => `${API_BASE_URL}/admin/messages/${messageId}/replies`,
 };
 
 export const SITE_ENDPOINTS = {

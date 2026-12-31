@@ -69,7 +69,7 @@ describe('shop details', () => {
 describe('contact form', () => {
   const question = { name: 'Ada Lovelace', email: 'ada@example.com', message: 'Do you have the black tracksuit in medium?' };
 
-  it('saves the message and emails the shop, with replies going to the sender', async () => {
+  it('saves the message and emails the shop a link to answer it', async () => {
     await (await adminAgent()).put('/api/admin/business').send(SHOP);
     const res = await request(ctx.app)
       .post('/api/contact')
@@ -80,7 +80,10 @@ describe('contact form', () => {
 
     await waitFor(() => mailSpy.mock.calls.length === 1);
     const mail = mailSpy.mock.calls[0][0];
-    expect(mail).toMatchObject({ to: SHOP.email, replyTo: 'ada@example.com', subject: 'New message from Ada Lovelace' });
+    expect(mail).toMatchObject({ to: SHOP.email, subject: 'New message from Ada Lovelace' });
+    // Replying from the inbox would show the customer the owner's address.
+    expect(mail.replyTo).toBeUndefined();
+    expect(mail.text).toContain(`/admin/messages?message=${saved._id}`);
     expect(mail.text).toContain('Do you have the black tracksuit in medium?');
     expect(mail.text).toContain('GIS-ABC-123');
   });
@@ -105,7 +108,7 @@ describe('contact form', () => {
     expect(res.status).toBe(201);
     expect(await ContactMessage.findOne({ kind: 'price' }).lean()).toMatchObject({ item: 'Louis Vuitton Toiletry Pouch' });
     await waitFor(() => mailSpy.mock.calls.length === 1);
-    expect(mailSpy.mock.calls[0][0]).toMatchObject({ replyTo: 'ada@example.com', subject: 'Price request: Louis Vuitton Toiletry Pouch' });
+    expect(mailSpy.mock.calls[0][0]).toMatchObject({ to: SHOP.email, subject: 'Price request: Louis Vuitton Toiletry Pouch' });
   });
 
   it('quietly drops bots that fill in the hidden field', async () => {
@@ -144,6 +147,111 @@ describe('contact form', () => {
 
     const { agent: shopper } = await signedInAgent(ctx.app);
     expect((await shopper.get('/api/admin/messages')).status).toBe(403);
+  });
+});
+
+describe('answering messages from Admin', () => {
+  const PRIVATE = 'owner-private@example.net';
+  const ANSWER = "Yes, we have it in medium.\n\nIt's £120 & I can hold it until Friday.";
+  beforeEach(() => {
+    process.env.NOTIFY_EMAIL = PRIVATE;
+    resetConfig();
+  });
+  afterEach(() => {
+    delete process.env.NOTIFY_EMAIL;
+    resetConfig();
+  });
+  const newMessage = (fields = {}) =>
+    ContactMessage.create({ name: 'Ada Lovelace', email: 'ada@example.com', message: 'Do you have the black tracksuit in medium?', ...fields });
+  const answer = (agent, msg, text = ANSWER) => agent.post(`/api/admin/messages/${msg._id}/replies`).send({ text });
+  const sent = () => mailSpy.mock.calls.map(([m]) => m);
+
+  it("sends the answer from the shop, never showing the owner's own address", async () => {
+    const res = await request(ctx.app)
+      .post('/api/contact')
+      .send({ name: 'Ada Lovelace', email: 'ada@example.com', message: 'Do you have the black tracksuit in medium?' });
+    expect(res.status).toBe(201);
+    await waitFor(() => sent().length === 1);
+    expect(sent()[0].to).toBe(PRIVATE);
+
+    const agent = await adminAgent();
+    const [msg] = await ContactMessage.find().lean();
+    const reply = await answer(agent, msg);
+    expect(reply.status).toBe(201);
+    expect(reply.body.item).toMatchObject({ status: 'replied', replies: [{ text: ANSWER }] });
+
+    const mail = sent()[1];
+    expect(mail).toMatchObject({ to: 'ada@example.com', subject: 'Re: your message to Get It Sourced' });
+    expect(mail.replyTo).toBeUndefined();
+    expect(JSON.stringify([mail, reply.body, res.body])).not.toContain(PRIVATE);
+    expect(mail.text).toContain('Hi Ada,');
+    expect(mail.text).toContain(ANSWER);
+    expect(mail.text).toContain('> Do you have the black tracksuit in medium?');
+    expect(mail.text).toContain("we can't see replies to this email");
+    expect(mail.text).toMatch(/Write back: \S+\/contact-us\n/);
+    expect(mail.html).toContain('It&#39;s £120 &amp; I can hold it until Friday.');
+
+    // Kept with the message, which moves from New to Replied.
+    const lists = await Promise.all(['new', 'replied'].map(async (s) => (await agent.get(`/api/admin/messages?status=${s}`)).body.messages));
+    expect(lists.map((l) => l.length)).toEqual([0, 1]);
+    expect(lists[1][0].replies[0]).toEqual({ text: ANSWER, sentAt: expect.any(String) });
+  });
+
+  it("takes replies at the shop's own contact email once there is one, and names the item asked about", async () => {
+    const agent = await adminAgent();
+    await agent.put('/api/admin/business').send(SHOP);
+    const price = await newMessage({ kind: 'price', item: 'Dior B30 Trainers, size 8', message: 'Hi, how much are these?' });
+    expect((await answer(agent, price)).status).toBe(201);
+    expect(sent()[0]).toMatchObject({ to: 'ada@example.com', replyTo: SHOP.email, subject: 'Your price request: Dior B30 Trainers, size 8' });
+    expect(sent()[0].text).toContain('> Dior B30 Trainers, size 8\n> Hi, how much are these?');
+    expect(sent()[0].text).toContain('/contact-us?about=Dior%20B30%20Trainers%2C%20size%208');
+  });
+
+  it('sends the same answer once when a phone sends it twice, but a new answer goes', async () => {
+    const agent = await adminAgent();
+    const msg = await newMessage();
+    expect((await answer(agent, msg)).status).toBe(201);
+    const again = await answer(agent, msg);
+    expect(again.status).toBe(201);
+    expect(again.body.item.replies).toHaveLength(1);
+    expect(sent()).toHaveLength(1);
+
+    expect((await answer(agent, msg, 'Friday has come round: still want it?')).body.item.replies).toHaveLength(2);
+    expect(sent()).toHaveLength(2);
+  });
+
+  it("says so when the email doesn't send, and leaves the message new", async () => {
+    const agent = await adminAgent();
+    const msg = await newMessage();
+    mailSpy.mockRejectedValueOnce(new Error('smtp down'));
+    const res = await answer(agent, msg);
+    expect(res.status).toBe(502);
+    expect(res.body.message).toMatch(/didn't send/);
+    expect(await ContactMessage.findById(msg._id).lean()).toMatchObject({ status: 'new', replies: [] });
+
+    expect((await answer(agent, msg)).status).toBe(201);
+    expect(await ContactMessage.findById(msg._id).lean()).toMatchObject({ status: 'replied' });
+  });
+
+  it('is for staff only, and needs an answer and a real message', async () => {
+    const msg = await newMessage();
+    expect((await answer(request(ctx.app), msg)).status).toBe(401);
+    const { agent: shopper } = await signedInAgent(ctx.app);
+    expect((await answer(shopper, msg)).status).toBe(403);
+    const agent = await adminAgent();
+    expect((await answer(agent, msg, '   ')).status).toBe(400);
+    expect((await answer(agent, msg, 'x'.repeat(5001))).status).toBe(400);
+    expect((await answer(agent, { _id: '64b000000000000000000000' })).status).toBe(404);
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('opens one message by its link, whatever its status', async () => {
+    const agent = await adminAgent();
+    const [first] = await Promise.all([newMessage({ status: 'closed' }), newMessage({ name: 'Grace Hopper' })]);
+    const one = (await agent.get(`/api/admin/messages?id=${first._id}`)).body;
+    expect(one.messages.map((m) => m.id)).toEqual([String(first._id)]);
+    expect(one.counts).toEqual({ new: 1, replied: 0, closed: 1 });
+    expect((await agent.get('/api/admin/messages?id=nope')).status).toBe(400);
   });
 });
 

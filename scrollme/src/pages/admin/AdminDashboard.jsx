@@ -26,7 +26,7 @@ const Card = ({ label, value, to }) => (
 const SetupChecklist = ({ setup }) => {
   const items = [
     !setup.shopAddress && { text: 'Add your business address', to: '/admin/shop' },
-    !setup.shopEmail && { text: 'Add your contact email (new orders and messages are sent there)', to: '/admin/shop' },
+    !setup.shopEmail && { text: 'Add a contact email for customers', to: '/admin/shop' },
     !setup.emailSending && { text: 'Set up email sending (SMTP_URL) so customers get order emails — see the deployment guide' },
     setup.photoStorage === false && {
       text: 'Set up photo storage (a Vercel Blob store, or Cloudflare R2) so uploads persist — see the deploy guides',
