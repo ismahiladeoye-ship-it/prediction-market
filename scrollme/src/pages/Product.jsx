@@ -74,6 +74,7 @@ const Product = () => {
   useProductSeo(seoProduct);
 
   const outOfStock = product?.inStock === false;
+  const reviews = product?.ratings?.numberOfReviews || 0;
   // Price-on-request items: no price and no bag; shoppers ask for a price.
   const onRequest = Boolean(product?.priceOnRequest);
   const saving = product && !onRequest ? retailSaving(product.price, product.retailPrice) : null;
@@ -287,11 +288,16 @@ const Product = () => {
               )}
             </HeartIcon>
           </Flex>
-          <ProductRating>
-            <AverageRating>{product?.ratings?.averageRating}</AverageRating>
-            <ProductStar>{renderStars(product?.ratings?.averageRating)}</ProductStar>
-            <ProductReview>{product?.ratings?.numberOfReviews || 0} reviews</ProductReview>
-          </ProductRating>
+          {/* No stars until the item has a real review. */}
+          {reviews > 0 && (
+            <ProductRating>
+              <AverageRating>{product.ratings.averageRating}</AverageRating>
+              <ProductStar>{renderStars(product.ratings.averageRating)}</ProductStar>
+              <ProductReview>
+                {reviews} {reviews === 1 ? 'review' : 'reviews'}
+              </ProductReview>
+            </ProductRating>
+          )}
           <Desc>{product?.description}</Desc>
           {onRequest ? (
             <PriceBlock>
@@ -318,8 +324,8 @@ const Product = () => {
           ) : (
             <Price>{formatPrice(product?.price)}</Price>
           )}
-          {/* Customers only see whether it is in stock; how many is for admins. */}
-          <StockInfo low={outOfStock}>{outOfStock ? 'Out of stock' : 'In stock'}</StockInfo>
+          {/* Shoppers are only told when it has sold out; how many are left is for admins. */}
+          {outOfStock && <StockInfo>Out of stock</StockInfo>}
           <FilterContainer>
             {product?.color && (
               <Filter>
@@ -763,7 +769,7 @@ const StockInfo = styled.p`
   margin-top: 10px;
   font-size: 14px;
   font-weight: 500;
-  color: ${({ low }) => (low ? 'var(--sale)' : 'var(--ink)')};
+  color: var(--sale);
 `;
 
 const ColorName = styled.span`

@@ -92,7 +92,6 @@ const SORTS = [
   ['newest', 'Newest'],
   ['price_asc', 'Price (asc)'],
   ['price_desc', 'Price (desc)'],
-  ['rating', 'Top rated'],
   ['name', 'Name (A–Z)'],
 ];
 
@@ -321,7 +320,7 @@ const ProductGallery = ({
               onChange={(e) => updateParams({ inStock: e.target.checked ? 'true' : '' })}
               pb={2}
             >
-              In stock only
+              Hide sold out
             </Checkbox>
             {hasFilters && (
               <Button variant='link' color='var(--ink)' pb={2} onClick={() => setSearchParams(new URLSearchParams())}>

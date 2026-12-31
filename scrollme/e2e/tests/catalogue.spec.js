@@ -99,9 +99,11 @@ test.describe('catalogue', () => {
   });
 
   test('product page shows real sizes and colour, and 404s cleanly', async ({ page, request }) => {
-    const product = await findProduct(request, 'inStock=true&category=clothing&subcategory=t-shirts');
+    const product = await findProduct(request, 'inStock=true&category=clothing&subcategory=t-shirts&sort=rating');
     await page.goto(`/${product.category}/${product._id}`);
     await expect(page.getByRole('heading', { name: product.name })).toBeVisible();
+    // An item with reviews shows its stars; one without shows nothing (see the colours test).
+    await expect(page.getByText(`${product.ratings.numberOfReviews} reviews`, { exact: true })).toBeVisible();
     if (product.sizes.length) {
       const sizes = await page.getByRole('radiogroup', { name: 'Size' }).getByRole('radio').allTextContents();
       expect(sizes).toEqual(product.sizes);
@@ -143,9 +145,11 @@ test.describe('catalogue', () => {
     const colours = page.getByRole('list', { name: 'Colours' });
     await expect(colours.getByRole('link')).toHaveCount(2);
     await expect(colours.getByRole('link', { name: 'Midnight' })).toHaveAttribute('aria-current', 'true');
-    // Only 3 left, but shoppers just see "In stock": how many is for admins.
-    await expect(page.getByText('In stock', { exact: true })).toBeVisible();
-    await expect(page.getByText(/left in stock|\d+ left/i)).toHaveCount(0);
+    // Only 3 left, but shoppers just get the button: how many is for admins.
+    await expect(page.getByRole('button', { name: 'ADD TO BAG' })).toBeEnabled();
+    await expect(page.getByText(/in stock|\d+ left/i)).toHaveCount(0);
+    // No reviews yet, so no empty stars either.
+    await expect(page.getByText(/reviews/i)).toHaveCount(0);
     await colours.getByRole('link', { name: 'Blue, out of stock' }).click();
     await expect(page).toHaveURL(new RegExp(`/audio/${blue._id}$`));
     await expect(page.getByText('Out of stock', { exact: true })).toBeVisible();

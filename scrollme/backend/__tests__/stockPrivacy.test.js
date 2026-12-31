@@ -3,8 +3,8 @@ const { useTestApp, signedInAgent, createProduct } = require('./helpers/setup');
 
 const ctx = useTestApp();
 
-// Stock counts are for the shop's admins only: shoppers see "in stock" or
-// "out of stock", never how many are left.
+// Stock counts are for the shop's admins only: shoppers are told when an item is
+// out of stock, never how many are left.
 describe('stock counts are private to admins', () => {
   it('product listings and pages say whether an item is in stock, not how many', async () => {
     const few = await createProduct({ name: 'Last Few', sizes: [], stock: 3 });

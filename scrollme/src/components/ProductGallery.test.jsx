@@ -44,6 +44,15 @@ describe('ProductGallery', () => {
     expect(screen.getByText('Results for “shirt”')).toBeInTheDocument();
   });
 
+  it('can hide what has sold out, and does not offer to sort by reviews the shop does not have', async () => {
+    listProductsAPI.mockResolvedValue({ products: [product('1')], totalPages: 1, totalProducts: 1 });
+    renderWithProviders(<ProductGallery />, { route: '/products' });
+    expect(screen.queryByRole('option', { name: 'Top rated' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByLabelText('Hide sold out'));
+    await waitFor(() => expect(listProductsAPI).toHaveBeenLastCalledWith(expect.objectContaining({ inStock: 'true' })));
+    expect(screen.queryByText(/in stock/i)).not.toBeInTheDocument();
+  });
+
   it('lists a tag (the Premium page) and shows ? for contact-us items', async () => {
     listProductsAPI.mockResolvedValue({
       products: [product('p1', { name: 'Goyard Backpack', price: 0, priceOnRequest: true })],
