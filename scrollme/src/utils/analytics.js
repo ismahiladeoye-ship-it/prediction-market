@@ -63,12 +63,22 @@ export const loadAnalytics = (pathname = window.location.pathname) => {
     // eslint-disable-next-line prefer-rest-params
     window.dataLayer.push(arguments);
   };
-  window.gtag('js', new Date());
-  // Counting only, nothing for adverts, as the cookie notice says.
+  // Every setting goes before 'js': Google's tag counts the page as soon as it
+  // reaches that line, and would send that first count without the later ones.
+  // Counting only, nothing for adverts, as the cookie notice says. Refusing the two
+  // advert ones also stops Google adding a visitor's email or phone to what it is
+  // sent, should "user-provided data" ever be switched on in Google Analytics.
+  window.gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'granted',
+  });
   window.gtag('set', 'allow_google_signals', false);
   window.gtag('set', 'allow_ad_personalization_signals', false);
   // Coming back from the payment page is not a new way of finding the shop.
   if (new URLSearchParams(window.location.search).has('checkout')) window.gtag('set', 'ignore_referrer', true);
+  window.gtag('js', new Date());
   window.gtag('config', gaId());
   waiting.filter((step) => step.path === pathname).forEach((step) => window.gtag('event', step.event, step.params));
   waiting = [];

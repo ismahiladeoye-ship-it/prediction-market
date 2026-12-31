@@ -7,7 +7,7 @@ import { useShopDetails } from '../../context/ShopDetails';
 import { selectIsAdmin } from '../../store/slices/userSlice';
 
 // Change when the wording of the legal pages changes.
-export const LAST_UPDATED = '30 December 2026';
+export const LAST_UPDATED = '31 December 2026';
 
 const Main = styled.main`
   max-width: 760px;
