@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { login, ADMIN, findProduct } = require('./helpers');
+const { login, ADMIN, findProduct, lastEmail } = require('./helpers');
 
 test.describe('contact, shop details and legal pages', () => {
   test('a shopper sends a sourcing request and the admin answers it from Messages', async ({ page, browser }) => {
@@ -25,11 +25,21 @@ test.describe('contact, shop details and legal pages', () => {
     const card = admin.getByRole('article', { name: 'Message from Ada Lovelace' }).filter({ hasText: item });
     await expect(card).toContainText('Sourcing request');
     await expect(card).toContainText('£120');
-    await expect(card.getByRole('link', { name: 'Reply by email' })).toHaveAttribute('href', /^mailto:ada@example\.com\?subject=/);
-    await card.getByRole('button', { name: 'Mark replied' }).click();
+    await card.getByRole('button', { name: 'Answer' }).click();
+    await card.getByLabel('Your answer').fill('Found one in L for £110.\n\nShall I hold it for you?');
+    await card.getByRole('button', { name: 'Send answer' }).click();
+    await expect(admin.getByText('Answer sent to Ada Lovelace').first()).toBeVisible();
     await expect(admin.getByRole('article', { name: 'Message from Ada Lovelace' }).filter({ hasText: item })).toHaveCount(0);
     await admin.getByRole('tab', { name: /^Replied/ }).click();
-    await expect(admin.getByRole('article', { name: 'Message from Ada Lovelace' }).filter({ hasText: item })).toBeVisible();
+    const answered = admin.getByRole('article', { name: 'Message from Ada Lovelace' }).filter({ hasText: item });
+    await expect(answered).toContainText('Shall I hold it for you?');
+
+    // The customer gets it from the shop, with a button to write back.
+    const email = await lastEmail(page.request, 'ada@example.com', new RegExp(`^Your request: ${item}$`));
+    expect(email.text).toContain('Found one in L for £110.');
+    const back = new URL(email.text.match(/Write back: (\S+)/)[1]);
+    await page.goto(back.pathname + back.search);
+    await expect(page.getByLabel('Your message')).toHaveValue(new RegExp(item));
   });
 
   test('shop details appear in the footer and on the legal pages', async ({ page: admin, browser }) => {

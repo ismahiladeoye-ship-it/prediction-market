@@ -1,6 +1,6 @@
 const ContactMessage = require('../models/contactMessageModel');
-const { notifyNewMessage } = require('../services/notifications');
-const { notFound } = require('../utils/httpError');
+const { notifyNewMessage, sendMessageReply } = require('../services/notifications');
+const { HttpError, notFound } = require('../utils/httpError');
 const logger = require('../utils/logger');
 
 const THANKS = "Thanks, we've got your message and will reply by email.";
@@ -16,6 +16,7 @@ const serialize = (m) => ({
   size: m.size || '',
   budget: m.budget || '',
   message: m.message,
+  replies: (m.replies || []).map((r) => ({ text: r.text, sentAt: r.sentAt })),
   status: m.status,
   createdAt: m.createdAt,
   updatedAt: m.updatedAt,
@@ -37,8 +38,8 @@ exports.createMessage = async (req, res) => {
 
 // Admin → Messages.
 exports.listMessages = async (req, res) => {
-  const { status, page, limit } = req.validatedQuery;
-  const filter = status === 'all' ? {} : { status };
+  const { id, status, page, limit } = req.validatedQuery;
+  const filter = id ? { _id: id } : status === 'all' ? {} : { status };
   const [messages, total, counts] = await Promise.all([
     ContactMessage.find(filter)
       .sort({ createdAt: -1 })
@@ -63,4 +64,31 @@ exports.updateMessage = async (req, res) => {
   if (!msg) throw notFound('Message not found');
   logger.info('admin_action', { action: 'message_status', adminId: String(req.user._id), messageId: String(msg._id), status: msg.status });
   res.json({ message: 'Message updated', item: serialize(msg) });
+};
+
+// A phone that loses signal can send the same answer twice: one email is enough.
+const SAME_ANSWER_MS = 10 * 60 * 1000;
+
+// Emails the answer from the shop, then keeps it with the message and marks it
+// replied. If the email doesn't go, nothing changes and the admin is told.
+exports.replyToMessage = async (req, res) => {
+  const { text } = req.body;
+  const msg = await ContactMessage.findById(req.params.messageId).lean();
+  if (!msg) throw notFound('Message not found');
+
+  const last = msg.replies?.at(-1);
+  const alreadySent = last?.text === text && Date.now() - last.sentAt < SAME_ANSWER_MS;
+  let saved = msg;
+  if (!alreadySent) {
+    if (!(await sendMessageReply(msg, text))) {
+      throw new HttpError(502, "The email didn't send, so your answer hasn't reached the customer. Please try again.");
+    }
+    saved = await ContactMessage.findByIdAndUpdate(
+      msg._id,
+      { $set: { status: 'replied' }, $push: { replies: { text, sentAt: new Date(), adminId: req.user._id } } },
+      { new: true, runValidators: true }
+    ).lean();
+    logger.info('admin_action', { action: 'message_reply', adminId: String(req.user._id), messageId: String(msg._id) });
+  }
+  res.status(201).json({ message: 'Answer sent', item: serialize(saved) });
 };

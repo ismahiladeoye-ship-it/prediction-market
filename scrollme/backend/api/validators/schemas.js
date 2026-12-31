@@ -297,7 +297,10 @@ const contactMessage = z
     if (v.kind !== 'general' && !v.item) ctx.addIssue({ code: 'custom', path: ['item'], message: 'Tell us which item you are looking for' });
   });
 const messageStatus = z.object({ status: z.enum(['new', 'replied', 'closed']) }).strict();
+const messageReply = z.object({ text: z.string().trim().min(1, 'Write your answer first').max(5000, 'Keep it to 5,000 characters') }).strict();
 const messageListQuery = z.object({
+  // One message on its own, whatever its status (the link in the owner's alert).
+  id: objectId.optional(),
   status: z.enum(['new', 'replied', 'closed', 'all']).default('new'),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -469,6 +472,7 @@ module.exports = {
   businessDetails,
   contactMessage,
   messageStatus,
+  messageReply,
   messageListQuery,
   pageQuery,
   idParam,

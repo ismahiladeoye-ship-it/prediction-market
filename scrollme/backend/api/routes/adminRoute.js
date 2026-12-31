@@ -70,6 +70,7 @@ router.post(
 
 router.get('/messages', validate({ query: s.messageListQuery }), asyncHandler(contact.listMessages));
 router.patch('/messages/:messageId', validate({ params: s.idParam('messageId'), body: s.messageStatus }), asyncHandler(contact.updateMessage));
+router.post('/messages/:messageId/replies', validate({ params: s.idParam('messageId'), body: s.messageReply }), asyncHandler(contact.replyToMessage));
 
 router.get('/orders', validate({ query: s.pageQuery }), asyncHandler(admin.listOrders));
 router.get(

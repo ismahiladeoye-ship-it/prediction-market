@@ -43,5 +43,8 @@ export const resetHomeContentAPI = async () => (await client.delete(ADMIN_ENDPOI
 export const saveShopDetailsAPI = async (details) => (await client.put(ADMIN_ENDPOINTS.BUSINESS, details)).data;
 export const listMessagesAPI = async (params) => (await client.get(ADMIN_ENDPOINTS.MESSAGES, { params: clean(params) })).data;
 export const updateMessageAPI = async (messageId, status) => (await client.patch(ADMIN_ENDPOINTS.MESSAGE(messageId), { status })).data;
+// Emails the answer to the customer; the server replies once it has gone.
+export const replyToMessageAPI = async (messageId, text) =>
+  (await client.post(ADMIN_ENDPOINTS.MESSAGE_REPLIES(messageId), { text }, { timeout: 60000 })).data;
 // month: "YYYY-MM" (UK time).
 export const getOrderBookAPI = async (month) => (await client.get(ADMIN_ENDPOINTS.ORDER_BOOK, { params: clean({ month }) })).data;
