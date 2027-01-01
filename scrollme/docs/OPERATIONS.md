@@ -86,12 +86,12 @@ The legal pages (`src/pages/legal/`) are drafts written for a UK consumer shop f
 
 ## Mailing list and the offer for joining
 
-*Admin → Mailing list* sets what people get for joining (percent off a first order, the most one code takes off, how many days it lasts), switches the offer off, and downloads the list. Until something is saved there it is 10% off, up to £10, for 30 days (`DEFAULT_OFFER` in `backend/api/services/discounts.js`).
+*Admin → Mailing list* sets what people get for joining (percent off, which items it is on, the most one code takes off, how many days it lasts), switches the offer off, and downloads the list. Until something is saved there it is 10% off five pairs of trainers, for 30 days (`DEFAULT_OFFER` in `backend/api/services/discounts.js`).
 
-- The sign-up opens over the whole screen after 40 seconds on the shop (`SHOW_AFTER` in `src/components/WelcomeOffer.jsx`), once on each device. It never opens for people who are signed in, or on the bag, checkout, sign-in, contact and legal pages. The same sign-up is always in the footer.
-- Everyone who joins gets their own code. It goes on their bag by itself, works once, and only for an account and email address that haven't bought anything yet. If that order is cancelled or refunded the code can be used again until it runs out. Codes already given out keep their terms when the offer changes.
+- The sign-up opens over the whole screen after 40 seconds on the shop (`SHOW_AFTER` in `src/components/WelcomeOffer.jsx`), once on each device. It never opens by itself for people who are signed in, or on the bag, checkout, sign-in, contact and legal pages. The same sign-up is always in the footer. The `/offer` page lists the items; ones that are hidden, sold out or contact-only are left off, and when none are left there is no offer and no code.
+- Everyone who joins gets their own code. It goes on their bag by itself and takes money off the offer's items only; an order with none of them in it doesn't use the code up. It works once, and each account and email address can use one. If that order is cancelled or refunded the code can be used again until it runs out. Codes already given out keep their percentage, limit, last day and items when the offer changes, and also work on items added since.
 - The code is shown on the page and emailed: at most one a day to each address and 50 a day in all (then the log shows `code_email_cap_reached`), so that order emails, which share Resend's 100 a day, still go out.
-- Free delivery goes by the price before the discount. The discount shows on the order, in its emails and in the order book; on Stripe's page it is shared over the items.
+- Free delivery goes by the price before the discount. The discount shows on the order, in its emails and in the order book; on Stripe's page it is taken off the items it is for.
 - Download a new copy of the list each time you send an email, as people who unsubscribe drop off it. Every marketing email needs a way to unsubscribe; the shop's own ones end with a link.
 
 ## Home page cover images

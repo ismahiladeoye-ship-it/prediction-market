@@ -12,9 +12,10 @@ const bag = {
   summary: { subtotal: 95, discount: 0, tax: 0, shipping: 0, total: 95 },
   deliveryMethod: 'express',
   discountCode: null,
+  discountPercent: null,
   discountProblem: null,
 };
-const withCode = { ...bag, summary: { ...bag.summary, discount: 9.5, total: 85.5 }, discountCode: 'GIS10-7K4M2Q' };
+const withCode = { ...bag, summary: { ...bag.summary, discount: 9.5, total: 85.5 }, discountCode: 'GIS10-7K4M2Q', discountPercent: 10 };
 
 const show = async (cart, props) => {
   viewCartAPI.mockResolvedValue(cart);
@@ -66,16 +67,25 @@ describe('discount code box', () => {
     await show(withCode);
     expect(screen.queryByRole('button', { name: 'Have a discount code?' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('10% off select items.')).toBeInTheDocument();
     await press('Remove discount code');
     expect(removeDiscountAPI.mock.calls[0][0]).toEqual({ delivery: 'express' });
     expect(screen.getByRole('button', { name: 'Have a discount code?' })).toBeInTheDocument();
+  });
+
+  it('points to the items when none of them are in the bag', async () => {
+    await show({ ...withCode, summary: bag.summary });
+    expect(screen.getByText(/10% off select items\. None are in your bag yet\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the items' })).toHaveAttribute('href', '/offer');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says why the code on the bag no longer works, or was refused at checkout', async () => {
     const { unmount } = await show({ ...bag, discountCode: 'GIS10-7K4M2Q', discountProblem: 'That code has expired.' });
     expect(screen.getByRole('alert')).toHaveTextContent('That code has expired.');
     unmount();
-    await show(withCode, { refused: 'That code is for a first order only. Remove it to carry on.' });
-    expect(screen.getByRole('alert')).toHaveTextContent('first order only');
+    await show(withCode, { refused: "You've already used one of our codes. Remove it to carry on." });
+    expect(screen.getByRole('alert')).toHaveTextContent('already used');
+    expect(screen.queryByText(/select items/)).not.toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@ const request = require('supertest');
 const mailer = require('../api/services/mailer');
 const { Counter, MongoStore } = require('../api/middleware/rateLimitStore');
 const { resetConfig } = require('../api/config/env');
-const { useTestApp, createUser, createProduct, signedInAgent, STRONG_PASSWORD } = require('./helpers/setup');
+const { useTestApp, createUser, createProduct, createOfferProduct, signedInAgent, STRONG_PASSWORD } = require('./helpers/setup');
 
 const ctx = useTestApp();
 
@@ -129,6 +129,7 @@ describe('emails to unconfirmed addresses', () => {
   it('codes are emailed once a day to one address, and 50 times a day in all; everyone still gets one', async () => {
     const { CODE_EMAILS_PER_DAY } = require('../api/services/mailingList');
     expect(CODE_EMAILS_PER_DAY).toBe(50);
+    await createOfferProduct();
     const join = async (email, ip) => (await fromIp(request(ctx.app).post('/api/newsletter'), ip).send({ email })).body.discount;
     expect((await join('fan@example.com', 41)).emailed).toBe(true);
     const again = await join('fan@example.com', 42);
@@ -142,7 +143,7 @@ describe('emails to unconfirmed addresses', () => {
   });
 
   it('wrong discount codes are limited to 20 in 15 minutes per IP; a right one never counts', async () => {
-    const product = await createProduct({ sizes: [] });
+    const product = await createOfferProduct();
     const agent = request.agent(ctx.app);
     await fromIp(agent.post('/api/cart/add'), 60).send({ productId: product.id });
     const code = (await fromIp(agent.post('/api/newsletter'), 60).send({ email: 'fan@example.com' })).body.discount.code;

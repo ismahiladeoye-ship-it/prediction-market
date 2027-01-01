@@ -30,6 +30,8 @@ const orderItemSchema = new Schema(
     quantity: { type: Number, required: true, min: 1 },
     unitPriceCents: { type: Number, required: true, min: 0 },
     lineTotalCents: { type: Number, required: true, min: 0 },
+    // This line's part of amounts.discountCents.
+    discountCents: { type: Number, default: 0 },
   },
   { _id: false }
 );
@@ -58,7 +60,7 @@ const orderSchema = new Schema(
     // Either the customer's account or, for an order placed without one, the bag it came from.
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: [needsAccount, 'An order needs an account or a guest bag'], index: true },
     guestKey: String,
-    // Looked up to see whether someone has bought before (services/discounts.js).
+    // Looked up to see whether someone has used a code before (services/discounts.js).
     email: { type: String, required: true, index: true },
     items: { type: [orderItemSchema], validate: [(v) => v.length > 0, 'Order must contain items'] },
     shippingAddress: { type: addressSchema, required: true },

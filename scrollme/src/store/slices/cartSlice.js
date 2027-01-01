@@ -20,7 +20,8 @@ const initialState = {
   totalQuantity: 0,
   summary: { subtotal: 0, discount: 0, tax: 0, shipping: 0, total: 0 },
   discountCode: null,
-  discountProblem: null, // why the code on the bag takes nothing off
+  discountPercent: null, // what the code takes off select items
+  discountProblem: null, // or why it can't be used
   deliveryOptions: [],
   deliveryMethod: 'standard',
   shipToCountries: [],
@@ -30,8 +31,8 @@ const initialState = {
   error: null,
 };
 
-// Remembers on this device that there is a bag to load next time, so visitors
-// without one make no request for it.
+// Remembers on this device that there is a bag (or a discount code waiting for one)
+// to load next time, so visitors without one make no request for it.
 const SAVED_BAG_KEY = 'gis-bag';
 export const hasSavedBag = () => {
   try {
@@ -42,7 +43,7 @@ export const hasSavedBag = () => {
 };
 const rememberBag = (cart) => {
   try {
-    if (cart.items?.length || cart.issues?.length) localStorage.setItem(SAVED_BAG_KEY, 'yes');
+    if (cart.items?.length || cart.issues?.length || cart.discountCode) localStorage.setItem(SAVED_BAG_KEY, 'yes');
     else localStorage.removeItem(SAVED_BAG_KEY);
   } catch {
     // Private browsing can block storage: the bag then loads when it is opened.
@@ -97,6 +98,7 @@ const applyCart = (state, cart) => {
   state.totalQuantity = cart.totalQuantity || 0;
   state.summary = cart.summary || initialState.summary;
   state.discountCode = cart.discountCode || null;
+  state.discountPercent = cart.discountPercent || null;
   state.discountProblem = cart.discountProblem || null;
   state.deliveryOptions = cart.deliveryOptions || [];
   state.deliveryMethod = cart.deliveryMethod || 'standard';

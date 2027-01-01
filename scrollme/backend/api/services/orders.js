@@ -113,17 +113,19 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
     quantity: l.quantity,
     unitPriceCents: l.unitPriceCents,
     lineTotalCents: l.unitPriceCents * l.quantity,
+    discountCents: l.discountCents,
   }));
   checkPaymentMethod(paymentMethod, items);
-  const { discount } = view;
-  const amounts = computeTotals(items, deliveryMethod, discount);
+  // Only a code that took something off is used up.
+  const { codeUsed } = view;
+  const amounts = computeTotals(items, deliveryMethod);
 
   const orderId = new mongoose.Types.ObjectId();
   await reserveStock(items);
   const provider = getProvider();
   let order;
   try {
-    if (discount && !(await claimCode(discount.code, orderId))) throw discountRefused(USED);
+    if (codeUsed && !(await claimCode(codeUsed, orderId))) throw discountRefused(USED);
     order = await Order.create({
       _id: orderId,
       orderNumber: newOrderNumber(),
@@ -135,7 +137,7 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
       deliveryMethod,
       currency: config.CURRENCY,
       amounts,
-      discountCode: discount?.code,
+      discountCode: codeUsed,
       status: 'pending_payment',
       statusHistory: [{ status: 'pending_payment', by: userId }],
       stockReserved: true,
@@ -149,7 +151,7 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
   } catch (err) {
     // Payment session could not be opened: give the stock and the code back, and void the order.
     await releaseStock(items);
-    if (discount) await releaseCode(orderId);
+    if (codeUsed) await releaseCode(orderId);
     if (order) {
       await Order.updateOne(
         { _id: order._id },

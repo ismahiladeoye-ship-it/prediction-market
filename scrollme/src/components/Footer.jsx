@@ -8,7 +8,7 @@ import { departmentLink, departments } from '../utils/taxonomy';
 import { useShopDetails } from '../context/ShopDetails';
 import useJoinList from '../hooks/useJoinList';
 import { countingEnabled, openCookieSettings } from '../utils/analytics';
-import { limitNote } from '../utils/welcomeOffer';
+import { offerTerms } from '../utils/welcomeOffer';
 
 const scroll = keyframes`
   from { transform: translateX(0); }
@@ -275,9 +275,7 @@ const Footer = () => {
 
         <div>
           <Signup onSubmit={subscribe} aria-labelledby='newsletter-title'>
-            <h2 id='newsletter-title'>
-              {offer ? `Sign up for ${offer.percent}% off your first order` : 'Sign up for new drops and restocks'}
-            </h2>
+            <h2 id='newsletter-title'>{offer ? `Sign up for ${offer.percent}% off select items` : 'Sign up for new drops and restocks'}</h2>
             <Fields>
               <input
                 type='email'
@@ -311,8 +309,8 @@ const Footer = () => {
             )}
             {offer && !joined && (
               <SmallPrint>
-                Hear about new drops and restocks first. One code each{limitNote(offer)}, for {offer.days}{' '}
-                {offer.days === 1 ? 'day' : 'days'}. Unsubscribe at any time: see our <Link to='/privacy'>Privacy policy</Link>.
+                Hear about new drops and restocks first. {offerTerms(offer)}: <Link to='/offer'>see the items</Link>. Unsubscribe at any
+                time: see our <Link to='/privacy'>Privacy policy</Link>.
               </SmallPrint>
             )}
           </Signup>

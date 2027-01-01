@@ -32,6 +32,7 @@ const serializeOrder = (order, { admin = false } = {}) => {
       quantity: i.quantity,
       unitPrice: fromCents(i.unitPriceCents),
       lineTotal: fromCents(i.lineTotalCents),
+      discount: fromCents(i.discountCents || 0),
     })),
     shippingAddress: o.shippingAddress,
     deliveryMethod: o.deliveryMethod,

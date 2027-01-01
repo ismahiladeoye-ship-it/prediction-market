@@ -100,6 +100,7 @@ describe('checkout with a discount code', () => {
     ...bag,
     summary: { ...bag.summary, discount: 4, total: 38.99 },
     discountCode: 'GIS10-7K4M2Q',
+    discountPercent: 10,
     discountProblem: null,
   };
   const codeBox = () => document.getElementById('checkout-discountCode');
@@ -126,9 +127,9 @@ describe('checkout with a discount code', () => {
     expect(await screen.findByRole('dialog', { name: 'Secure Payment' })).toBeInTheDocument();
   });
 
-  // The shop only learns a guest's email address, and so whether they have ordered before, with the order.
+  // The shop only learns a guest's email address, and so whether they have used a code before, with the order.
   it('says at the code why the shop turned it down', async () => {
-    const message = 'That code is for a first order only. Remove it to carry on.';
+    const message = "You've already used one of our codes. Remove it to carry on.";
     viewCartAPI.mockResolvedValue(discounted);
     removeDiscountAPI.mockResolvedValue(bag);
     placeOrderAPI.mockRejectedValue({ response: { data: { message, details: [{ field: 'discountCode', message }] } } });

@@ -411,6 +411,7 @@ const Cart = () => {
                 <PriceDetail>
                   <ProductPrice>{formatPrice(item.price)}</ProductPrice>
                   {item.quantity > 1 && <LineTotal>{formatPrice(item.lineTotal)} total</LineTotal>}
+                  {item.discount > 0 && <LineTotal>−{formatPrice(item.discount)} with your code</LineTotal>}
                 </PriceDetail>
               </Product>
             ))}

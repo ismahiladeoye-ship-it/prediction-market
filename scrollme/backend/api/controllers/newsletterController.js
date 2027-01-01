@@ -1,6 +1,6 @@
 const Subscriber = require('../models/subscriberModel');
 const Order = require('../models/orderModel');
-const { getOffer, saveOffer, issueCode, hasBought } = require('../services/discounts');
+const { getOffer, saveOffer, offerProducts, liveOffer, issueCode, hasUsedCode } = require('../services/discounts');
 const { canEmailCode, sendCode, isUnsubscribeKey } = require('../services/mailingList');
 const { newBag, saveBag } = require('../services/guests');
 const { badRequest } = require('../utils/httpError');
@@ -10,8 +10,8 @@ const logger = require('../utils/logger');
 const current = { unsubscribedAt: { $exists: false } };
 
 // Idempotent: signing up twice is not an error and does not reveal whether the
-// address was already on the list (everyone gets a code, which only works on a
-// first order).
+// address was already on the list (everyone gets a code, and each person can use
+// one).
 exports.subscribe = async (req, res) => {
   const { email, source } = req.body;
   const subscriber = await Subscriber.findOneAndUpdate(
@@ -19,9 +19,9 @@ exports.subscribe = async (req, res) => {
     { $setOnInsert: { email, source }, $unset: { unsubscribedAt: 1 } },
     { upsert: true, new: true }
   );
-  const offer = await getOffer();
+  const offer = await liveOffer();
   const { user } = req;
-  if (!offer.on || (user && (await hasBought({ userId: user._id, email: user.email })))) {
+  if (!offer || (user && (await hasUsedCode({ userId: user._id, email: user.email })))) {
     return res.json({ message: 'Thanks for subscribing! You will hear about new drops and restocks first.', discount: null });
   }
   const discount = await issueCode(offer);
@@ -61,13 +61,17 @@ exports.listSubscribers = async (req, res) => {
   res.json({ page, limit, total, totalPages: Math.ceil(total / limit), subscribers });
 };
 
-// Admin → Mailing list: the offer, and what its codes have done so far.
+// Admin → Mailing list: the offer, its products, and what its codes have done so far.
 const offerReport = async () => {
-  const [used] = await Order.aggregate([
-    { $match: { discountCode: { $exists: true }, status: { $in: Order.SOLD } } },
-    { $group: { _id: null, orders: { $sum: 1 }, off: { $sum: '$amounts.discountCents' } } },
+  const offer = await getOffer();
+  const [products, [used]] = await Promise.all([
+    offerProducts(offer),
+    Order.aggregate([
+      { $match: { discountCode: { $exists: true }, status: { $in: Order.SOLD } } },
+      { $group: { _id: null, orders: { $sum: 1 }, off: { $sum: '$amounts.discountCents' } } },
+    ]),
   ]);
-  return { offer: await getOffer(), used: { orders: used?.orders || 0, off: fromCents(used?.off || 0) } };
+  return { offer, products, used: { orders: used?.orders || 0, off: fromCents(used?.off || 0) } };
 };
 
 exports.getOffer = async (req, res) => {

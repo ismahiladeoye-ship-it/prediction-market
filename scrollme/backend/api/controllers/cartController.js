@@ -1,6 +1,6 @@
 const Product = require('../models/productModel');
 const { guestBagKey, findBag, newBag, saveBag, takeGuestBag } = require('../services/guests');
-const { unitPriceCents, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
+const { unitPriceCents, applyDiscount, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
 const { checkCode, bagDiscount } = require('../services/discounts');
 const { getConfig } = require('../config/env');
 const { fromCents } = require('../utils/money');
@@ -26,13 +26,13 @@ const checkSize = (product, size) => {
 
 // Joins the stored cart with live product data. Prices always come from the
 // product document, never from the client or from what was stored earlier.
-// `email` is the shopper's, when known: a code is for a first order only.
+// `email` is the shopper's, when known: each person can use one discount code.
 const buildCartView = async (cart, { deliveryMethod = 'standard', email } = {}) => {
   const items = cart?.items || [];
   const products = await Product.find({ _id: { $in: items.map((i) => i.productId) } }).lean();
   const byId = new Map(products.map((p) => [p._id.toString(), p]));
 
-  const lines = [];
+  const fullPrice = [];
   const issues = [];
   for (const item of items) {
     const product = byId.get(item.productId.toString());
@@ -72,17 +72,22 @@ const buildCartView = async (cart, { deliveryMethod = 'standard', email } = {}) 
       // Bags saved before the limit was lowered.
       issues.push({ productId: product._id, size: line.size, message: `You can buy at most ${MAX_PER_ITEM} of ${product.name}. Please choose fewer.` });
     }
-    lines.push(line);
+    fullPrice.push(line);
   }
   const { discount, problem } = await bagDiscount(cart, email);
-  const totals = computeTotals(lines, deliveryMethod, discount);
+  const discounted = applyDiscount(fullPrice, discount);
+  const takesOff = discounted.some((l) => l.discountCents > 0);
+  const lines = problem ? fullPrice : discounted;
+  const totals = computeTotals(lines, deliveryMethod);
   return {
-    items: lines.map(({ unitPriceCents: _u, ...rest }) => rest),
+    items: lines.map(({ unitPriceCents: _u, discountCents = 0, ...rest }) => ({ ...rest, discount: fromCents(discountCents) })),
     totalQuantity: lines.reduce((n, l) => n + l.quantity, 0),
     summary: totalsToJSON(totals),
-    discountCode: cart?.discountCode || null,
-    // Why that code takes nothing off, when it doesn't.
-    discountProblem: problem || null,
+    // A code that no longer works is only mentioned, and only stops an order, when it
+    // would have taken something off.
+    discountCode: discount && (takesOff || !problem) ? discount.code : null,
+    discountPercent: discount && !problem ? discount.percent : null,
+    discountProblem: (takesOff && problem) || null,
     deliveryMethod,
     deliveryOptions: deliveryOptions(totals.subtotalCents),
     // Order value from which standard delivery is free (null when there is none).
@@ -91,12 +96,12 @@ const buildCartView = async (cart, { deliveryMethod = 'standard', email } = {}) 
     issues,
     // Internal, removed before sending.
     lines,
-    discount,
+    codeUsed: takesOff && !problem ? discount.code : undefined,
   };
 };
 
 const send = async (res, cart, status = 200, message, deliveryMethod) => {
-  const { lines: _lines, discount: _discount, ...view } = await buildCartView(cart, { deliveryMethod, email: res.req.user?.email });
+  const { lines: _lines, codeUsed: _codeUsed, ...view } = await buildCartView(cart, { deliveryMethod, email: res.req.user?.email });
   // `guest` tells the storefront when it is no longer signed in.
   res.status(status).json({ ...(message ? { message } : {}), guest: !res.req.user, ...view });
 };

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { addDiscount, removeDiscount } from '../store/slices/cartSlice';
 
@@ -62,6 +63,16 @@ const Apply = styled.button`
   font-weight: 600;
 `;
 
+const Note = styled.p`
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  a {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+`;
+
 const Problem = styled.p`
   margin-top: 6px;
   color: var(--error);
@@ -74,7 +85,7 @@ const Problem = styled.p`
 const DiscountCode = ({ id, refused, onChange = () => {} }) => {
   const dispatch = useDispatch();
   const inputId = useId();
-  const { discountCode, discountProblem, deliveryMethod: delivery } = useSelector((state) => state.cart);
+  const { discountCode, discountPercent, discountProblem, summary, deliveryMethod: delivery } = useSelector((state) => state.cart);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
@@ -148,6 +159,17 @@ const DiscountCode = ({ id, refused, onChange = () => {} }) => {
             </Apply>
           </Row>
         </>
+      )}
+      {discountPercent && !problem && (
+        <Note>
+          {discountPercent}% off select items.
+          {!summary.discount && (
+            <>
+              {' '}
+              None are in your bag yet. <Link to='/offer'>See the items</Link>
+            </>
+          )}
+        </Note>
       )}
       {problem && <Problem role='alert'>{problem}</Problem>}
     </Wrapper>

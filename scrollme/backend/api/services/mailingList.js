@@ -44,13 +44,13 @@ const sendCode = (subscriber, { code, percent, maxOffCents, expiresAt }) =>
       const limit = maxOffCents ? `, takes up to ${money(maxOffCents, getConfig().CURRENCY).replace('.00', '')} off` : '';
       const content = render({
         shop,
-        heading: `Here's ${percent}% off your first order`,
+        heading: `Here's ${percent}% off select items`,
         blocks: [
           { text: 'Thanks for signing up. This is your code:' },
           { code },
           { text: `Add it in your bag or at the checkout. It works once${limit} and lasts until ${lastDay(expiresAt)}.` },
         ],
-        button: { label: 'Shop now', url: new URL('/products', getConfig().APP_URL).toString() },
+        button: { label: 'See the items', url: new URL('/offer', getConfig().APP_URL).toString() },
         unsubscribeUrl: unsubscribe,
       });
       await mailer.sendMail({

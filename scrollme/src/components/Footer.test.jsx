@@ -35,12 +35,14 @@ describe('footer sign-up', () => {
   });
 
   it('gives the same code as the full-screen offer, which then stays away', async () => {
-    useShopDetails.mockReturnValue({ ...shop, welcomeOffer: { percent: 10, maxOff: 10, days: 30 } });
+    useShopDetails.mockReturnValue({ ...shop, welcomeOffer: { percent: 10, maxOff: null, days: 30, products: [] } });
     viewCartAPI.mockResolvedValue({ items: [] });
     subscribeAPI.mockResolvedValue({ message: 'Thanks for signing up!', discount: { code: 'GIS10-7K4M2Q', emailed: true } });
     renderWithProviders(<Footer />);
-    expect(screen.getByRole('heading', { name: 'Sign up for 10% off your first order' })).toBeInTheDocument();
-    expect(screen.getByText(/One code each \(up to £10 off\), for 30 days\. Unsubscribe at any time/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign up for 10% off select items' })).toBeInTheDocument();
+    expect(screen.getByText(/One code each/)).toHaveTextContent(
+      'One code each, for one order in the next 30 days: see the items. Unsubscribe at any time'
+    );
     expect(offerSeen()).toBe(false);
     await join();
     expect(screen.getByRole('status')).toHaveTextContent(

@@ -34,7 +34,16 @@ const businessSchema = new mongoose.Schema(
 );
 
 // Money off for joining the mailing list, edited in Admin → Mailing list.
-const offerSchema = new mongoose.Schema({ on: Boolean, percent: Number, maxOff: Number, days: Number }, { _id: false });
+const offerSchema = new mongoose.Schema(
+  {
+    on: Boolean,
+    percent: Number,
+    maxOff: Number,
+    days: Number,
+    productIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+  },
+  { _id: false }
+);
 
 // Content the shop owner edits without a code change, one document each:
 // _id 'home' (cover images; when missing the storefront shows its starter

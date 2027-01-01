@@ -4,15 +4,15 @@ import WelcomeOffer, { SHOW_AFTER } from './WelcomeOffer';
 import { useShopDetails } from '../context/ShopDetails';
 import { subscribeAPI } from '../services/newsletter/newsletterService';
 import { viewCartAPI } from '../services/cart/cartService';
-import { OFFER_SEEN_KEY, _resetForTests } from '../utils/welcomeOffer';
+import { OFFER_SEEN_KEY, openOffer, _resetForTests } from '../utils/welcomeOffer';
 import { renderWithProviders } from '../test/renderWithProviders';
 
 jest.mock('../context/ShopDetails');
 jest.mock('../services/newsletter/newsletterService');
 jest.mock('../services/cart/cartService');
 
-const offer = { percent: 10, maxOff: 10, days: 30 };
-const discount = { code: 'GIS10-7K4M2Q', percent: 10, maxOff: 10, expiresAt: '2027-01-31T23:59:59.999Z', emailed: true };
+const offer = { percent: 10, maxOff: null, days: 30, products: [{ _id: 'p1', name: 'Trainers', price: 95 }] };
+const discount = { code: 'GIS10-7K4M2Q', percent: 10, maxOff: null, expiresAt: '2027-01-31T23:59:59.999Z', emailed: true };
 const visitor = { isAuthenticated: false, authChecked: true, roles: [] };
 
 beforeEach(() => {
@@ -36,7 +36,7 @@ const visit = (route = '/products', user = visitor, extra = null) =>
     { route, preloadedState: { user } }
   );
 const wait = (seconds) => act(() => jest.advanceTimersByTime(seconds * 1000));
-const shown = () => screen.queryByRole('dialog', { name: '10% off your first order' });
+const shown = () => screen.queryByRole('dialog', { name: '10% off select items' });
 
 describe('full-screen offer', () => {
   it('opens after 40 seconds, whichever pages they look at, and only once on each device', () => {
@@ -49,7 +49,7 @@ describe('full-screen offer', () => {
     wait(1);
     expect(shown()).toBeInTheDocument();
     // The heading, not the email box: that would bring up a phone's keyboard.
-    expect(document.activeElement).toHaveTextContent('10% off your first order');
+    expect(document.activeElement).toHaveTextContent('10% off select items');
     expect(localStorage.getItem(OFFER_SEEN_KEY)).toBe('yes');
     unmount();
     _resetForTests();
@@ -70,21 +70,28 @@ describe('full-screen offer', () => {
     expect(shown()).not.toBeInTheDocument();
   });
 
-  it('gives the limit beside the headline, and what signing up means', () => {
+  it('says what signing up means, what the code is for, and where the items are', () => {
     visit();
     wait(40);
-    expect(screen.getByText('Up to £10 off when you join our mailing list for new drops and restocks.')).toBeInTheDocument();
+    expect(screen.getByText('Join our mailing list to get your code.')).toBeInTheDocument();
     expect(screen.getByText(/you agree to get marketing emails from Get It Sourced\. You can unsubscribe at any time/)).toBeInTheDocument();
-    expect(screen.getByText(/works once, on a first order, for 30 days/)).toBeInTheDocument();
+    expect(screen.getByText(/One code each/)).toHaveTextContent('One code each, for one order in the next 30 days: see the items.');
+    expect(screen.getByRole('link', { name: 'see the items' })).toHaveAttribute('href', '/offer');
     expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('target', '_blank');
   });
 
-  it('says nothing about a limit when there is none', () => {
-    useShopDetails.mockReturnValue({ name: 'Get It Sourced', welcomeOffer: { ...offer, maxOff: null } });
+  it('gives the limit when there is one', () => {
+    useShopDetails.mockReturnValue({ name: 'Get It Sourced', welcomeOffer: { ...offer, maxOff: 10, days: 1 } });
     visit();
     wait(40);
-    expect(screen.getByText('Join our mailing list for new drops and restocks.')).toBeInTheDocument();
-    expect(screen.queryByText(/up to/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/One code each \(up to £10 off\), for one order in the next day:/)).toBeInTheDocument();
+  });
+
+  it('opens when asked, even for someone who has seen it or is signed in', () => {
+    localStorage.setItem(OFFER_SEEN_KEY, 'yes');
+    visit('/offer', { ...visitor, isAuthenticated: true });
+    act(() => openOffer());
+    expect(shown()).toBeInTheDocument();
   });
 
   it.each(['/cart', '/checkout', '/orders/1', '/login', '/register', '/admin/orders', '/contact-us', '/privacy', '/unsubscribe'])(
@@ -155,7 +162,8 @@ describe('full-screen offer', () => {
     expect(screen.getByText('GIS10-7K4M2Q')).toBeInTheDocument();
     expect(screen.getByText(/already on your bag.*Use it by 31 January 2027\. We've emailed it to you too\./)).toBeInTheDocument();
     expect(document.activeElement).toHaveTextContent("You're in");
-    fireEvent.click(screen.getByRole('button', { name: 'Start shopping' }));
+    expect(screen.getByRole('link', { name: 'See the items' })).toHaveAttribute('href', '/offer');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep shopping' }));
     wait(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -171,6 +179,7 @@ describe('full-screen offer', () => {
     subscribeAPI.mockResolvedValue({ message: 'Thanks for subscribing!', discount: null });
     await signUp();
     expect(screen.getByText('Thanks for subscribing!')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See the items' })).not.toBeInTheDocument();
     expect(viewCartAPI).not.toHaveBeenCalled();
   });
 

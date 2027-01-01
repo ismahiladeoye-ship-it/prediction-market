@@ -2,7 +2,7 @@ const SiteContent = require('../models/siteContentModel');
 const logger = require('../utils/logger');
 const { getShopDetails, saveShopDetails, deliveryTerms } = require('../services/shopDetails');
 const { klarnaMaxItemPrice } = require('../services/payments/methods');
-const { getOffer } = require('../services/discounts');
+const { liveOffer } = require('../services/discounts');
 
 const HOME = 'home';
 
@@ -39,8 +39,9 @@ exports.resetHome = async (req, res) => {
 // Public: who runs the shop, the delivery terms and Klarna's limit (footer, FAQ,
 // legal pages, contact page), and what joining the mailing list gets you.
 exports.getBusiness = async (req, res) => {
-  const [details, { on, ...offer }] = await Promise.all([getShopDetails(), getOffer()]);
-  res.json({ ...details, delivery: deliveryTerms(), klarnaMaxItemPrice: klarnaMaxItemPrice(), welcomeOffer: on ? offer : null });
+  const [details, offer] = await Promise.all([getShopDetails(), liveOffer()]);
+  const welcomeOffer = offer && { percent: offer.percent, maxOff: offer.maxOff, days: offer.days, products: offer.products };
+  res.json({ ...details, delivery: deliveryTerms(), klarnaMaxItemPrice: klarnaMaxItemPrice(), welcomeOffer });
 };
 
 // Admin: save the shop details.

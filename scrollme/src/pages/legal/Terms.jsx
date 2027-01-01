@@ -37,9 +37,9 @@ const Terms = () => {
           at the correct price or cancel for a full refund.
         </li>
         <li>
-          A discount code for joining our mailing list works once, on your first order from this website, until its last day. It takes off
-          no more than the limit shown with the offer, can&apos;t be used with another code and has no cash value. If you return an item, we
-          refund what you paid for it after the discount.
+          A discount code for joining our mailing list takes money off the items shown with the offer. Each person can use one code, once,
+          until its last day. It takes off no more than any limit shown with the offer, can&apos;t be used with another code and has no cash
+          value. If you return an item, we refund what you paid for it after the discount.
         </li>
       </ul>
 

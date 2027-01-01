@@ -81,7 +81,7 @@ const OrderDetail = () => {
   useEffect(() => {
     if (checkout !== 'success' || order?.payment.status !== 'paid') return;
     trackPurchase(order);
-    markOfferSeen(); // it is for first orders only
+    markOfferSeen(); // not straight after paying, perhaps for one of the items on offer
   }, [checkout, order]);
 
   const handlePay = async () => {

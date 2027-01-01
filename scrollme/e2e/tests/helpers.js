@@ -88,6 +88,14 @@ const createProduct = async (request, fields) => {
   return (await res.json()).product;
 };
 
+// Changes the mailing-list offer through the admin API. The seeded catalogue has none
+// of its starting items, so there is no offer until a test puts one in.
+const setOffer = async (request, changes) => {
+  await apiLoginAdmin(request);
+  const { offer } = await (await request.get('/api/admin/offer')).json();
+  expect((await request.put('/api/admin/offer', { data: { ...offer, ...changes } })).status()).toBe(200);
+};
+
 // A product's exact stock. Only admins can see it, so this asks the admin API.
 const stockOf = async (request, productId) => {
   await apiLoginAdmin(request);
@@ -128,6 +136,7 @@ module.exports = {
   chooseSize,
   findProduct,
   createProduct,
+  setOffer,
   stockOf,
   fillAddress,
   money,

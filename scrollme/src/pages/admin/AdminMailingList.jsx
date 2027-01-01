@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
+  Flex,
   FormControl,
   FormHelperText,
   FormLabel,
@@ -13,7 +14,7 @@ import {
   Text,
   useToast,
 } from '@chakra-ui/react';
-import { getOfferAPI, listSubscribersAPI, saveOfferAPI } from '../../services/admin/adminService';
+import { getOfferAPI, listAdminProductsAPI, listSubscribersAPI, saveOfferAPI } from '../../services/admin/adminService';
 import { getErrorMessage } from '../../api/client';
 import { useShopDetails } from '../../context/ShopDetails';
 import { formatPrice } from '../../utils/format';
@@ -21,15 +22,20 @@ import { downloadCsv } from '../../utils/csv';
 import { SHOW_AFTER } from '../../components/WelcomeOffer';
 
 const PAGE = 500;
-// What the offer takes off a dear order, to show what the limit is for.
-const EXAMPLE = 400;
 
-const toForm = ({ on, percent, maxOff, days }) => ({
+const toForm = ({ offer: { on, percent, maxOff, days }, products }) => ({
   on,
   percent: String(percent),
   maxOff: maxOff ? String(maxOff) : '',
   days: String(days),
+  products,
 });
+
+// One item's price with a code, worked out as the checkout does.
+const priceWithCode = (price, { percent, maxOff }) => {
+  const off = Math.round((Math.round(price * 100) * Number(percent)) / 100) / 100;
+  return price - (maxOff ? Math.min(off, Number(maxOff)) : off);
+};
 
 const Section = ({ title, children }) => (
   <Box bg='white' borderRadius='lg' boxShadow='0 2px 10px rgba(0,0,0,0.08)' p={5} mb={4}>
@@ -39,6 +45,107 @@ const Section = ({ title, children }) => (
     {children}
   </Box>
 );
+
+const ItemRow = ({ children }) => (
+  <Flex justify='space-between' align='center' gap={3} py={2} borderBottomWidth='1px'>
+    {children}
+  </Flex>
+);
+
+// The items the offer is on, and a search to add more.
+const OfferItems = ({ form, onChange }) => {
+  const { products } = form;
+  const [search, setSearch] = useState('');
+  const [found, setFound] = useState(null); // products, or null while there is nothing to show
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setFound(null);
+    setError(null);
+    const q = search.trim();
+    if (q.length < 2) return undefined;
+    let latest = true;
+    const timer = setTimeout(async () => {
+      try {
+        const data = await listAdminProductsAPI({ q, limit: 10, active: 'true' });
+        if (latest) setFound(data.products.filter((p) => p.stock > 0 && !p.priceOnRequest));
+      } catch (err) {
+        if (latest) setError(getErrorMessage(err));
+      }
+    }, 300);
+    return () => {
+      latest = false;
+      clearTimeout(timer);
+    };
+  }, [search]);
+
+  const more = found?.filter((p) => !products.some((chosen) => chosen._id === p._id));
+
+  return (
+    <Box mt={5}>
+      <Heading as='h4' size='xs' mb={1}>
+        Items in the offer ({products.length})
+      </Heading>
+      {!products.length && <Text fontSize='sm'>Add at least one item to save the offer.</Text>}
+      {products.map((p) => (
+        <ItemRow key={p._id}>
+          <Box fontSize='sm'>
+            <Text>{p.name}</Text>
+            <Text color='gray.600'>
+              {p.inStock
+                ? `${formatPrice(p.price)}, or ${formatPrice(priceWithCode(p.price, form))} with a code`
+                : "Can't be bought online at the moment, so shoppers don't see it here"}
+            </Text>
+          </Box>
+          <Button
+            size='sm'
+            variant='outline'
+            flexShrink={0}
+            aria-label={`Remove ${p.name}`}
+            onClick={() => onChange(products.filter((other) => other._id !== p._id))}
+          >
+            Remove
+          </Button>
+        </ItemRow>
+      ))}
+      <FormControl mt={4}>
+        <FormLabel>Add an item</FormLabel>
+        <Input
+          type='search'
+          placeholder='Search by name or brand'
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} // or it would save the offer
+        />
+      </FormControl>
+      {error && (
+        <Text fontSize='sm' color='red.500' mt={2}>
+          {error}
+        </Text>
+      )}
+      {more?.length === 0 && (
+        <Text fontSize='sm' color='gray.600' mt={2}>
+          Nothing else found that can be bought online.
+        </Text>
+      )}
+      {more?.map((p) => (
+        <ItemRow key={p._id}>
+          <Text fontSize='sm'>
+            {p.name} · {formatPrice(p.price)}
+          </Text>
+          <Button
+            size='sm'
+            flexShrink={0}
+            aria-label={`Add ${p.name}`}
+            onClick={() => onChange([...products, { _id: p._id, name: p.name, price: p.price, inStock: true }])}
+          >
+            Add
+          </Button>
+        </ItemRow>
+      ))}
+    </Box>
+  );
+};
 
 // Admin → Mailing list: money off for joining, and the people who have.
 const AdminMailingList = () => {
@@ -54,7 +161,7 @@ const AdminMailingList = () => {
   useEffect(() => {
     Promise.all([getOfferAPI(), listSubscribersAPI({ limit: 1 })])
       .then(([report, people]) => {
-        setForm(toForm(report.offer));
+        setForm(toForm(report));
         setUsed(report.used);
         setTotal(people.total);
       })
@@ -65,8 +172,6 @@ const AdminMailingList = () => {
   if (!form) return <Spinner color='gray.900' />;
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-  const percentOff = (EXAMPLE * Number(form.percent)) / 100;
-  const off = form.maxOff ? Math.min(percentOff, Number(form.maxOff)) : percentOff;
 
   const save = async (e) => {
     e.preventDefault();
@@ -77,8 +182,9 @@ const AdminMailingList = () => {
         percent: Number(form.percent),
         maxOff: form.maxOff ? Number(form.maxOff) : null,
         days: Number(form.days),
+        productIds: form.products.map((p) => p._id),
       });
-      setForm(toForm(report.offer));
+      setForm(toForm(report));
       setUsed(report.used);
       await shop.reload({ latest: true });
       toast({ title: 'Offer saved', description: 'Shoppers see the change within 10 minutes.', status: 'success', duration: 5000 });
@@ -120,9 +226,9 @@ const AdminMailingList = () => {
 
       <Section title='Money off for joining'>
         <Text fontSize='sm' color='gray.600' mb={4}>
-          Everyone who joins gets their own code. It works once, on a first order. The offer covers the whole screen after {SHOW_AFTER}{' '}
-          seconds, once on each phone or computer, and stays at the foot of every page. People who are signed in don&apos;t get the full
-          screen, so use a private tab to see it yourself.
+          Everyone who joins gets their own code. It works once for each person, on the items below. The offer covers the whole screen after{' '}
+          {SHOW_AFTER} seconds, once on each phone or computer, and stays at the foot of every page. People who are signed in don&apos;t get
+          the full screen, so use a private tab to see it yourself.
         </Text>
         <form onSubmit={save}>
           <FormControl display='flex' alignItems='center' mb={4}>
@@ -144,14 +250,12 @@ const AdminMailingList = () => {
               <Input type='number' inputMode='numeric' min={1} max={365} value={form.days} onChange={set('days')} />
             </FormControl>
           </SimpleGrid>
-          <Text fontSize='sm' mt={4}>
-            A {formatPrice(EXAMPLE)} order would have <strong>{formatPrice(off)}</strong> taken off.
-          </Text>
-          <Text fontSize='sm' color='gray.600' mt={1} mb={4}>
+          <OfferItems form={form} onChange={(products) => setForm((f) => ({ ...f, products }))} />
+          <Text fontSize='sm' color='gray.600' mt={5} mb={4}>
             Codes used so far: {used.orders} {used.orders === 1 ? 'order' : 'orders'}, {formatPrice(used.off)} taken off. Codes already
             given out keep their terms if you change the offer.
           </Text>
-          <Button type='submit' colorScheme='brand' isLoading={saving}>
+          <Button type='submit' colorScheme='brand' isLoading={saving} isDisabled={!form.products.length}>
             Save offer
           </Button>
         </form>

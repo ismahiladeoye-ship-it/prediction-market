@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { login, chooseSize, findProduct, createProduct, stockOf, fillAddress, lastEmail, money } = require('./helpers');
+const { login, chooseSize, findProduct, createProduct, setOffer, stockOf, fillAddress, lastEmail, money } = require('./helpers');
 
 // Tests share the demo account, so its bag may hold something from the one before.
 const emptyBag = async (page) => expect((await page.request.delete('/api/cart/clear')).ok()).toBe(true);
@@ -86,13 +86,15 @@ test.describe('cart and checkout', () => {
     await expect(other.getByTestId('order-status')).toHaveText('Waiting to be sourced');
   });
 
-  test('joining the mailing list after 40 seconds takes 10% off a first order @phone', async ({ page, request }) => {
+  test('joining the mailing list after 40 seconds takes 10% off select items @phone', async ({ page, request }) => {
     const product = await findProduct(request, 'inStock=true&minPrice=60');
+    const fullPrice = await createProduct(request, { name: `Full price ${Date.now()}`, price: 55 });
+    await setOffer(request, { productIds: [product._id] });
     const email = `joiner${Date.now()}@gmail.com`;
-    const offer = page.getByRole('dialog', { name: '10% off your first order' });
+    const offer = page.getByRole('dialog', { name: '10% off select items' });
     await page.clock.install();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Sign up for 10% off your first order' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign up for 10% off select items' })).toBeVisible();
     await page.clock.runFor(38000);
     await expect(offer).toBeHidden();
     await page.clock.runFor(3000);
@@ -100,17 +102,29 @@ test.describe('cart and checkout', () => {
     await offer.getByRole('button', { name: 'Get my 10% off' }).click();
     const joined = page.getByRole('dialog', { name: "You're in" });
     const code = await joined.getByText(/^GIS10-/).textContent();
-    await joined.getByRole('button', { name: 'Start shopping' }).click();
-    await expect(joined).toBeHidden();
     const { text } = await lastEmail(request, email, /10% off code/);
     expect(text).toContain(code);
+    await joined.getByRole('link', { name: 'See the items' }).click();
+    await expect(page).toHaveURL(/\/offer$/);
+    await expect(joined).toBeHidden();
+    const items = page.getByRole('main');
+    await expect(items.getByText(`Your code ${code} is on your bag`)).toBeVisible();
+    await expect(items.getByRole('article')).toHaveCount(1);
+    await expect(items.getByRole('link', { name: product.name }).first()).toBeVisible();
 
-    // It is on the bag already. 10% tax is set for the tests; delivery is free from £50.
+    // It takes nothing off anything else.
+    await addToBag(page, fullPrice);
+    await page.goto('/cart');
+    await expect(page.getByText(`Code ${code}`)).toBeVisible();
+    await expect(page.getByText('None are in your bag yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Discount', { exact: true })).toBeHidden();
+
+    // 10% tax is set for the tests; delivery is free from £50.
     await addToBag(page, product);
     await page.goto('/checkout');
     await expect(page.getByText(`Code ${code}`)).toBeVisible();
-    const discount = Math.min(Math.round(product.price * 10) / 100, 10); // up to £10
-    const total = Math.round((product.price - discount) * 110) / 100;
+    const discount = Math.round(product.price * 10) / 100;
+    const total = Math.round((fullPrice.price + product.price - discount) * 110) / 100;
     await expect(page.getByText(`−${money(discount)}`)).toBeVisible();
     await expect(page.getByTestId('order-total')).toHaveText(money(total));
     await fillAddress(page);
@@ -119,9 +133,9 @@ test.describe('cart and checkout', () => {
     await fillCard(page, '4242 4242 4242 4242');
     await page.getByRole('button', { name: `Pay ${money(total)}` }).click();
     await expect(page.getByText('Your payment was received')).toBeVisible();
-    await expect(page.getByText(`−${money(discount)}`)).toBeVisible();
+    await expect(page.getByText(`−${money(discount)}`, { exact: true })).toBeVisible();
 
-    // A second code, for the same person: first orders only, so they can take it off and carry on.
+    // A second code, for the same person: one each, so they can take it off and carry on.
     await page.goto('/');
     await page.clock.runFor(60000);
     await expect(offer).toBeHidden();
@@ -134,7 +148,7 @@ test.describe('cart and checkout', () => {
     await fillAddress(page);
     await page.getByLabel('Email address').fill(email);
     await payWith(page, 'card');
-    await expect(page.getByRole('alert').getByText('That code is for a first order only. Remove it to carry on.').first()).toBeVisible();
+    await expect(page.getByRole('alert').getByText("You've already used one of our codes. Remove it to carry on.").first()).toBeVisible();
     await page.getByRole('button', { name: 'Remove discount code' }).click();
     await expect(page.getByRole('button', { name: 'Have a discount code?' })).toBeVisible();
     await payWith(page, 'card');

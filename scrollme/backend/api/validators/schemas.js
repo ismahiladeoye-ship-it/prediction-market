@@ -273,7 +273,7 @@ const businessDetails = z
   })
   .strict();
 
-// Admin → Mailing list: money off a first order for signing up.
+// Admin → Mailing list: money off chosen products for signing up.
 const mailingListOffer = z
   .object({
     on: z.boolean(),
@@ -281,6 +281,7 @@ const mailingListOffer = z
     // null = no limit
     maxOff: z.union([z.null(), z.coerce.number().min(1, 'At least £1').max(1000, 'At most £1,000')]),
     days: z.coerce.number().int('Use a whole number').min(1, 'At least 1 day').max(365, 'At most 365 days'),
+    productIds: z.array(objectId).min(1, 'Choose at least one product').max(20, 'Choose at most 20 products'),
   })
   .strict();
 
