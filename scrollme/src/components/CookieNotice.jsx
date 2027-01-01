@@ -16,25 +16,21 @@ export const COOKIE_NOTICE_KEY = 'gis-cookie-notice';
 
 const Card = styled.section`
   position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
   z-index: 1200;
-  padding: 18px;
-  border-radius: 18px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.4;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: 24px;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    margin: 0 0 6px;
+  a {
+    font-weight: 600;
+    text-decoration: underline;
+    white-space: nowrap;
   }
   @media (min-width: 900px) {
     left: 24px;
@@ -44,15 +40,14 @@ const Card = styled.section`
   }
 `;
 
+// Reject is as easy to press as Accept: same row, same size.
 const Actions = styled.div`
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 10px;
   button {
-    height: 44px;
-    padding: 0 24px;
+    flex: 1;
+    height: 40px;
     border: 2px solid var(--ink);
     border-radius: 999px;
     background: var(--ink);
@@ -62,23 +57,17 @@ const Actions = styled.div`
     letter-spacing: 0.08em;
     cursor: pointer;
   }
-  /* Reject is as easy to press as Accept: same size, outlined. */
   button.outline {
     background: transparent;
     color: var(--ink);
   }
-  a {
-    padding: 0 8px;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: underline;
-  }
 `;
 
-const countingText = () => {
-  if (!visitCountEnabled()) return 'With your OK, we also use Google Analytics to see how people use the site.';
-  if (!analyticsEnabled()) return 'We also count visits, without cookies, to see how people use the site. Reject turns that off.';
-  return 'We count visits without cookies and, with your OK, use Google Analytics to see how people use the site. Reject turns both off.';
+const noticeText = () => {
+  if (!countingEnabled()) return 'We only use the cookies our website needs to work. No tracking or adverts.';
+  if (!visitCountEnabled()) return 'We use cookies to run the shop and, with your OK, Google Analytics to see how people use it.';
+  if (!analyticsEnabled()) return 'We use cookies to run the shop and count visits without them. Reject turns the counting off.';
+  return 'We count visits without cookies and, with your OK, use Google Analytics to see how people use the shop. Reject turns both off.';
 };
 
 const dismissedSimple = () => {
@@ -128,32 +117,26 @@ const CookieNotice = () => {
   };
 
   return (
-    <Card className='light-scope' aria-labelledby='cookie-notice-title'>
-      <h2 id='cookie-notice-title'>Cookies</h2>
-      {countingEnabled() ? (
-        <>
-          <p>We use cookies to keep you signed in and save your bag. {countingText()} No adverts.</p>
-          <Actions>
+    <Card className='light-scope' aria-label='Cookies'>
+      <p>
+        {noticeText()} <Link to='/privacy#cookies'>Details</Link>
+      </p>
+      <Actions>
+        {countingEnabled() ? (
+          <>
             <button type='button' onClick={() => choose(true)}>
               ACCEPT
             </button>
             <button type='button' className='outline' onClick={() => choose(false)}>
               REJECT
             </button>
-            <Link to='/privacy#cookies'>Details</Link>
-          </Actions>
-        </>
-      ) : (
-        <>
-          <p>We only use the cookies our website needs to work, like keeping you signed in and your bag saved. No tracking or adverts.</p>
-          <Actions>
-            <button type='button' onClick={dismiss}>
-              OK
-            </button>
-            <Link to='/privacy#cookies'>Cookie details</Link>
-          </Actions>
-        </>
-      )}
+          </>
+        ) : (
+          <button type='button' onClick={dismiss}>
+            OK
+          </button>
+        )}
+      </Actions>
     </Card>
   );
 };

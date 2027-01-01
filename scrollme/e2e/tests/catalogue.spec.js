@@ -81,6 +81,24 @@ test.describe('catalogue', () => {
     await expect(page).toHaveURL(/\/products$/);
   });
 
+  test('phone filters open from one button, and products start near the top @phone', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    await page.goto('/products');
+    const first = page.getByRole('button', { name: /to wishlist$/ }).first(); // on the first product's photo
+    await first.waitFor();
+    expect((await first.boundingBox()).y).toBeLessThan(page.viewportSize().height / 2);
+    await page.getByRole('button', { name: 'Filter & sort' }).click();
+    const panel = page.getByRole('dialog', { name: 'Filter & sort' });
+    await panel.getByLabel('Sort products').selectOption('price_desc');
+    await panel.getByLabel('Department').selectOption('women');
+    await panel.getByRole('button', { name: 'Show products' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(/sort=price_desc&department=women/);
+    await page.getByRole('button', { name: 'Filter & sort (2)' }).click();
+    await panel.getByRole('button', { name: 'Clear' }).click();
+    await expect(page).toHaveURL(/\/products$/);
+  });
+
   test('phone menu opens the Men and Women sections @phone', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The hamburger menu only exists on phones');
     await page.goto('/');

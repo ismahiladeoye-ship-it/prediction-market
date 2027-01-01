@@ -8,20 +8,20 @@ describe('CookieNotice', () => {
 
   it('shows on a first visit, links to the cookie details and stays hidden after OK', () => {
     const { unmount } = renderWithProviders(<CookieNotice />);
-    expect(screen.getByRole('heading', { name: 'Cookies' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cookie details' })).toHaveAttribute('href', '/privacy#cookies');
+    expect(screen.getByRole('region', { name: 'Cookies' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/privacy#cookies');
     expect(screen.queryByRole('button', { name: 'REJECT' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(localStorage.getItem(COOKIE_NOTICE_KEY)).toBe('ok');
     unmount();
     renderWithProviders(<CookieNotice />);
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
   });
 
   it('is not shown on admin pages', () => {
     renderWithProviders(<CookieNotice />, { route: '/admin/orders' });
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
   });
 });
 
@@ -49,7 +49,7 @@ describe('CookieNotice with Google Analytics switched on', () => {
     expect(screen.getByRole('button', { name: 'REJECT' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/privacy#cookies');
     fireEvent.click(screen.getByRole('button', { name: 'ACCEPT' }));
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('accepted');
     expect(gaScripts()).toHaveLength(1);
     expect(analytics.loadAnalytics()).toBe(false);
@@ -80,16 +80,16 @@ describe('CookieNotice with Google Analytics switched on', () => {
     expect(gaScripts()).toHaveLength(0);
     unmount();
     renderWithProviders(<CookieNotice />);
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
   });
 
   it('asks again even if the old OK notice was dismissed, and Cookie settings reopens it', () => {
     localStorage.setItem(COOKIE_NOTICE_KEY, 'ok');
     renderWithProviders(<CookieNotice />);
     fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
     act(() => analytics.openCookieSettings());
-    expect(screen.getByRole('heading', { name: 'Cookies' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Cookies' })).toBeInTheDocument();
   });
 
   it('never loads on staff pages', () => {
@@ -122,17 +122,17 @@ describe('CookieNotice with visits counted by Cloudflare', () => {
     process.env.REACT_APP_GA_ID = 'G-TEST1234';
     renderWithProviders(<CookieNotice />);
     expect(
-      screen.getByText(/We count visits without cookies and, with your OK, use Google Analytics .* Reject turns both off\. No adverts\./)
+      screen.getByText(/We count visits without cookies and, with your OK, use Google Analytics .* Reject turns both off\./)
     ).toBeInTheDocument();
   });
 
   it('offers the choice on its own too, without naming Google', () => {
     delete process.env.REACT_APP_GA_ID;
     renderWithProviders(<CookieNotice />);
-    expect(screen.getByText(/We also count visits, without cookies, .* Reject turns that off\. No adverts\./)).toBeInTheDocument();
+    expect(screen.getByText(/count visits without them\. Reject turns the counting off\./)).toBeInTheDocument();
     expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
     expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('rejected');
-    expect(screen.queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
   });
 });
