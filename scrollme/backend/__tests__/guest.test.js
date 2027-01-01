@@ -57,13 +57,23 @@ describe("a guest's bag", () => {
     const stored = await GuestCart.findOne().lean();
     expect(JSON.stringify(stored)).not.toContain(valueOf(cookie));
     expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
+    // The pages can read that there is a bag, and nothing else about it.
+    const flag = cookiesSet(added).hasBag;
+    expect(flag).toMatch(/^hasBag=yes;/);
+    expect(flag).toMatch(/Path=\/;/);
+    expect(flag).toMatch(/Max-Age=2592000/);
+    expect(flag).not.toMatch(/HttpOnly/);
 
     expect((await agent.get('/api/cart')).body).toMatchObject({ guest: true, totalQuantity: 2, summary: { subtotal: 120 } });
     expect((await agent.put('/api/cart/update').send({ productId: product.id, size: 'M', quantity: 3 })).body.totalQuantity).toBe(3);
     expect((await agent.delete('/api/cart/delete').send({ productId: product.id, size: 'M' })).body.items).toEqual([]);
     await add(agent, product, 1, 'S');
-    expect((await agent.delete('/api/cart/clear')).body.items).toEqual([]);
-    expect((await agent.get('/api/cart')).body.items).toEqual([]);
+    const cleared = await agent.delete('/api/cart/clear');
+    expect(cleared.body.items).toEqual([]);
+    expect(valueOf(cookiesSet(cleared).hasBag)).toBe('');
+    const emptied = await agent.get('/api/cart');
+    expect(emptied.body.items).toEqual([]);
+    expect(emptied.headers['set-cookie']).toBeUndefined();
 
     // Somebody else has their own bag.
     expect((await guest().get('/api/cart')).body.items).toEqual([]);
@@ -96,6 +106,7 @@ describe("a guest's bag", () => {
       ['Cap', 1],
     ]);
     expect(valueOf(cookiesSet(res).guestBag)).toBe('');
+    expect(valueOf(cookiesSet(res).hasBag)).toBe('');
     expect(await GuestCart.countDocuments()).toBe(0);
     expect((await agent.get('/api/cart')).body.totalQuantity).toBe(4);
   });

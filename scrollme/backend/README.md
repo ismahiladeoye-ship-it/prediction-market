@@ -42,7 +42,7 @@ Administrators must use **two-factor sign-in** (an authenticator app such as Goo
 
 Auth column: — public, **G** signed-in user or guest (someone without an account), **U** signed-in user, **A** admin who completed two-factor sign-in in this session.
 
-Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` (30 days) finds their bag, and `guestOrders` (7 days) lists the orders that browser may open. A request carrying an expired session gets 401 rather than a guest's bag, so the storefront renews the session first.
+Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` (30 days) finds their bag, and `guestOrders` (7 days) lists the orders that browser may open. Two more are for the pages to read, `hasBag` and `savedItems` (the ids in a guest's wishlist), both 30 days: the server sets them because Safari clears a page's own storage after a week without a visit. A request carrying an expired session gets 401 rather than a guest's bag, so the storefront renews the session first.
 
 | Method & path | Auth | Description |
 | --- | --- | --- |
@@ -68,6 +68,7 @@ Guests are known by two httpOnly cookies (`api/services/guests.js`): `guestBag` 
 | `POST /api/cart/add` | G | `{ productId, quantity, size }` — any `price` sent is ignored |
 | `PUT /api/cart/update`, `DELETE /api/cart/delete`, `DELETE /api/cart/items/:id?size=`, `DELETE /api/cart/clear` | G | |
 | `GET/POST/DELETE /api/wishlist`, `POST /api/wishlist/merge`, `DELETE /api/wishlist/:id` | U | |
+| `PUT /api/wishlist/guest` | — | `{ productIds }`: keeps a guest's wishlist in the `savedItems` cookie (the newest 100). Nothing is stored on the server |
 | `GET /api/payments/methods` | — | Enabled methods and whether payments are in test mode |
 | `POST /api/orders` | G | `{ email, shippingAddress, deliveryMethod, paymentMethod }` → order + `checkoutUrl`. `email` is for guests; an account's own is used. Replaces the shopper's earlier unpaid order; if that one turns out to be paid, answers with it and no `checkoutUrl` |
 | `GET /api/orders` | U | History, including paid guest orders placed with the account's confirmed address |

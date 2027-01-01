@@ -18,6 +18,17 @@ const ORDERS_DAYS = 7;
 const MAX_LISTED_ORDERS = 10;
 const cookieOptions = () => ({ ...baseCookie(), path: '/api' });
 
+// Two more, which the pages themselves read:
+//   hasBag      there is a bag to load
+//   savedItems  the products saved with the heart, newest last
+// They come from the server because Safari clears what a page stores by itself
+// after a week without a visit, but keeps the cookies a server sets.
+const HAS_BAG_COOKIE = 'hasBag';
+const SAVED_COOKIE = 'savedItems';
+// 25 characters each, in a cookie that holds about 4,000.
+const MAX_SAVED = 100;
+const pageCookie = () => ({ ...baseCookie(), httpOnly: false, path: '/' });
+
 // Only a hash is stored, so a copy of the database cannot open anyone's bag.
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('base64url');
 
@@ -51,6 +62,18 @@ const saveBag = async (req, res, bag) => {
     res.cookie(BAG_COOKIE, req.newBagToken || bagToken(req), { ...cookieOptions(), maxAge: BAG_DAYS * DAY_MS });
   }
   await bag.save();
+};
+
+// Tells the next page whether this guest has a bag to load.
+const markBag = (req, res, hasBag) => {
+  if (hasBag) res.cookie(HAS_BAG_COOKIE, 'yes', { ...pageCookie(), maxAge: BAG_DAYS * DAY_MS });
+  else if (req.cookies?.[HAS_BAG_COOKIE]) res.clearCookie(HAS_BAG_COOKIE, pageCookie());
+};
+
+// Keeps a guest's saved products in their browser for another 30 days.
+const rememberSaved = (res, productIds) => {
+  if (productIds.length) res.cookie(SAVED_COOKIE, productIds.slice(-MAX_SAVED).join('.'), { ...pageCookie(), maxAge: BAG_DAYS * DAY_MS });
+  else res.clearCookie(SAVED_COOKIE, pageCookie());
 };
 
 // Takes the bag this browser filled before its owner signed in (or null), once:
@@ -114,6 +137,8 @@ module.exports = {
   newBag,
   saveBag,
   takeGuestBag,
+  markBag,
+  rememberSaved,
   rememberGuestOrder,
   forgetGuestOrders,
   guestOrderPath,

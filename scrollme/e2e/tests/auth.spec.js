@@ -134,7 +134,9 @@ test.describe('accounts', () => {
     const res = await request.get('/api/product/list?limit=1&sort=price_desc');
     const product = (await res.json()).products[0];
     await page.goto(`/${product.category}/${product._id}`);
+    const kept = page.waitForResponse('**/api/wishlist/guest');
     await page.getByRole('button', { name: 'Add to wishlist' }).click();
+    await kept;
     await login(page);
     await page.goto('/wishlist');
     await expect(page.getByRole('heading', { name: product.name })).toBeVisible();
