@@ -57,15 +57,15 @@ export const storeConfig = {
   // no products are hidden. Departments and categories: src/taxonomy.json.
   // img: the owner's own photo only (no stock photos); a card without one is a
   // plain black square with its name.
-  // Photos supplied by the owner, used with permission (Dec 2026), cropped square.
+  // Photos supplied by the owner, used with permission (Dec 2026 and Jan 2027), cropped square.
   homeSections: [
     { department: 'men', category: 'clothing', img: '/images/home/men-clothing-owner.webp' },
     { department: 'women', category: 'clothing', img: '/images/home/women-clothing-owner.webp' },
-    { department: 'men', category: 'shoes-boots' },
+    { department: 'men', category: 'shoes-boots', img: '/images/home/men-shoes-owner.webp' },
     // Chanel rain boots.
     { department: 'women', category: 'shoes-boots', img: '/images/home/women-shoes-owner.webp' },
     { department: 'men', category: 'bags', img: '/images/home/men-bags-owner-2.webp' },
-    { department: 'women', category: 'fragrance' },
+    { department: 'women', category: 'fragrance', img: '/images/home/women-fragrance-owner.webp' },
   ],
   location: 'United Kingdom',
   contactEmail: '',
