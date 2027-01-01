@@ -26,9 +26,11 @@ export const markOfferSeen = () => {
 // on one line.
 export const limitNote = ({ maxOff }) => (maxOff ? ` (up\u00a0to\u00a0${shortPrice(maxOff)}\u00a0off)` : '');
 
-// A code's last day, e.g. 31 January 2027. It runs to midnight UTC.
+// A code's last day, e.g. 31 January 2027, on one line. It runs to midnight UTC.
 export const lastDay = (expiresAt) =>
-  new Date(expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  new Date(expiresAt)
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .replace(/ /g, '\u00a0');
 
 // For tests.
 export const _resetForTests = () => {

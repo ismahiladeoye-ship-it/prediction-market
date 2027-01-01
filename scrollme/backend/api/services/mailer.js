@@ -19,7 +19,7 @@ const hideCodes = (text) => String(text ?? '').replace(/\d{6}/g, '******');
 
 // Without SMTP configured, development logs the message (so reset links can be
 // used locally) while production only logs that mail is not configured.
-const sendMail = async ({ to, subject, text, html, replyTo }) => {
+const sendMail = async ({ to, subject, text, html, replyTo, unsubscribeUrl }) => {
   const config = getConfig();
   const t = getTransport();
   if (!t) {
@@ -27,7 +27,16 @@ const sendMail = async ({ to, subject, text, html, replyTo }) => {
     else logger.info('mail_dev_outbox', { to, subject, text });
     return { delivered: false };
   }
-  await t.sendMail({ from: config.MAIL_FROM, to, subject, text, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}) });
+  await t.sendMail({
+    from: config.MAIL_FROM,
+    to,
+    subject,
+    text,
+    ...(html ? { html } : {}),
+    ...(replyTo ? { replyTo } : {}),
+    // For a mail app's own Unsubscribe button, so fewer people press Spam instead.
+    ...(unsubscribeUrl ? { list: { unsubscribe: unsubscribeUrl } } : {}),
+  });
   return { delivered: true };
 };
 

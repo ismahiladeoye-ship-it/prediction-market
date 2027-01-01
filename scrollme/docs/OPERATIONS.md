@@ -84,6 +84,16 @@ The legal pages (`src/pages/legal/`) are drafts written for a UK consumer shop f
 - Customers are emailed when an order is paid (confirmation with the 14-day cancellation information), when it is marked *Out for delivery* (include the tracking number) and when it is marked *Refunded*. Each email is sent once per order; you get a new-order alert at the same time as the confirmation.
 - Emails need `SMTP_URL`. A failed send never stops an order; it is logged as `email_failed` (search the API logs for it). Nothing is retried automatically, so contact the customer if one failed.
 
+## Mailing list and the offer for joining
+
+*Admin → Mailing list* sets what people get for joining (percent off a first order, the most one code takes off, how many days it lasts), switches the offer off, and downloads the list. Until something is saved there it is 10% off, up to £10, for 30 days (`DEFAULT_OFFER` in `backend/api/services/discounts.js`).
+
+- The sign-up opens over the whole screen after 40 seconds on the shop (`SHOW_AFTER` in `src/components/WelcomeOffer.jsx`), once on each device. It never opens for people who are signed in, or on the bag, checkout, sign-in, contact and legal pages. The same sign-up is always in the footer.
+- Everyone who joins gets their own code. It goes on their bag by itself, works once, and only for an account and email address that haven't bought anything yet. If that order is cancelled or refunded the code can be used again until it runs out. Codes already given out keep their terms when the offer changes.
+- The code is shown on the page and emailed: at most one a day to each address and 50 a day in all (then the log shows `code_email_cap_reached`), so that order emails, which share Resend's 100 a day, still go out.
+- Free delivery goes by the price before the discount. The discount shows on the order, in its emails and in the order book; on Stripe's page it is shared over the items.
+- Download a new copy of the list each time you send an email, as people who unsubscribe drop off it. Every marketing email needs a way to unsubscribe; the shop's own ones end with a link.
+
 ## Home page cover images
 
 *Admin → Home page* changes the large photos at the top of the home page, without a code change: upload a photo (JPEG, PNG or WebP; landscape and at least 1600 px wide looks best), set the heading, text and button, and choose which page the button opens. Changes show on the next page load. Covers are saved in the database and their photos in the uploads folder, so both are in your normal backups.
@@ -93,7 +103,7 @@ The legal pages (`src/pages/legal/`) are drafts written for a UK consumer shop f
 *Admin → Order book* shows, for any month, what sold (product, sizes, quantity, sales), the stock left now, and month-by-month totals. Use **Download CSV** at the end of each month for your records or accountant.
 
 - An order counts in the month it was **paid** (UK time), whatever its delivery status. Unpaid orders are not included; orders paid and later cancelled or refunded are shown as a separate total, not as sales.
-- *Sales* is what customers paid: products plus delivery (plus tax only if `TAX_RATE` is set; by default prices include VAT). Stripe fees are not deducted, so compare with your Stripe payouts for money received.
+- *Sales* is what customers paid: products, less discounts, plus delivery (plus tax only if `TAX_RATE` is set; by default prices include VAT). Stripe fees are not deducted, so compare with your Stripe payouts for money received.
 - *In stock now* is today's stock, not the stock at the end of that month.
 
 ## Admin two-factor sign-in
@@ -114,7 +124,7 @@ Every administrator signs in with their password **and** a 6-digit code from an 
 | Order shows "needs attention" in admin | Read the note. *Payment received after the reservation expired and stock is no longer available* → refund in Stripe, then mark the order Refunded. *Amount paid differs* → compare with Stripe before shipping. |
 | Customer paid but order still "Awaiting payment" | Check Stripe → Developers → Webhooks for failed deliveries and resend. Opening the order page also re-checks Stripe. |
 | Stock looks wrong | Unpaid orders hold stock for `RESERVATION_MINUTES` (default 35) and are released by the sweeper every minute. Adjust with *Admin → Products → Stock*; every change is logged as `admin_action`. |
-| Many 429 responses | Rate limits: 20 failed sign-ins per 15 min per IP, 10 per account, 5 wrong two-factor codes per 15 min per account, 10 sign-ups and 10 password-reset requests per hour per IP, 3 reset emails per hour per address, 5 contact messages per hour per IP, 30 checkouts per 10 min, 300 API requests per minute. All but the last are counted in the database (`ratelimits` collection; entries delete themselves when their window ends), so they hold across servers. To lift limits early, delete entries from `ratelimits` (all of them, or those starting with e.g. `login:`; the rest of each key is a hash, not the email or IP). Check `TRUST_PROXY` — if it is wrong, all users share the proxy's IP. |
+| Many 429 responses | Rate limits: 20 failed sign-ins per 15 min per IP, 10 per account, 5 wrong two-factor codes per 15 min per account, 10 sign-ups and 10 password-reset requests per hour per IP, 3 reset emails per hour per address, 5 contact messages per hour per IP, 30 mailing-list sign-ups per hour per IP, 20 wrong discount codes per 15 min per IP, 30 checkouts per 10 min, 300 API requests per minute. All but the last are counted in the database (`ratelimits` collection; entries delete themselves when their window ends), so they hold across servers. To lift limits early, delete entries from `ratelimits` (all of them, or those starting with e.g. `login:`; the rest of each key is a hash, not the email or IP). Check `TRUST_PROXY` — if it is wrong, all users share the proxy's IP. |
 | Need to sign everyone out (e.g. leaked secret) | Rotate `JWT_SECRET` and `REFRESH_TOKEN_SECRET` and restart the API. Leave `MFA_SECRET_KEY` alone unless it leaked (see below). |
 | One account compromised | Trigger a password reset for it; resetting revokes all of its sessions. For an admin, also run `reset-mfa` if the phone or recovery codes may be exposed, so they set up two-factor afresh. |
 | Admin cannot get a code accepted | Check the phone's clock is set automatically (codes depend on the time). Each code works once, so wait for the next one. Then use a recovery code, or see [Admin two-factor sign-in](#admin-two-factor-sign-in). |

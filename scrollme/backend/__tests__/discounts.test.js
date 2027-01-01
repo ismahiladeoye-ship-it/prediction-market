@@ -412,6 +412,7 @@ describe('the code email', () => {
     expect(mail.text).toContain(`It works once, takes up to £10 off and lasts until ${day}.`);
     expect(linkIn(mail).pathname).toBe('/unsubscribe');
     expect(mail.html).toContain('>Unsubscribe</a>');
+    expect(mail.unsubscribeUrl).toBe(linkIn(mail).toString());
   });
 
   it('unsubscribes from the button, not by opening the link, and only with its own key', async () => {

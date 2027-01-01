@@ -168,6 +168,42 @@ test.describe('administration', () => {
     await expect(other.getByText('Recovery codes left: 9')).toBeVisible();
   });
 
+  test('admin changes the mailing-list offer, and switches it off and on', async ({ page, browser }) => {
+    await login(page, ADMIN);
+    await page.goto('/admin/mailing-list');
+    const percent = page.getByLabel('Percent off');
+    const limit = page.getByLabel('Most it takes off (£)');
+    // The box itself is hidden behind the switch, so press its label.
+    const flip = (from) => page.getByText(`The offer is ${from}`).click();
+    const save = async () => {
+      const saved = page.waitForResponse((r) => r.url().endsWith('/api/admin/offer') && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: 'Save offer' }).click();
+      expect((await saved).status()).toBe(200);
+    };
+    // A new visitor each time: browsers keep the shop's details for a few minutes.
+    const shopperSees = async (heading) => {
+      const shopper = await browser.newPage();
+      await shopper.goto('/about');
+      await expect(shopper.getByRole('contentinfo').getByRole('heading', { name: heading })).toBeVisible();
+      await shopper.close();
+    };
+
+    await expect(percent).toHaveValue('10');
+    await percent.fill('15');
+    await limit.fill('');
+    await expect(page.getByText('A £400.00 order would have £60.00 taken off.')).toBeVisible();
+    await save();
+    await shopperSees('Sign up for 15% off your first order');
+    await flip('on');
+    await save();
+    await shopperSees('Sign up for new drops and restocks');
+    await flip('off');
+    await percent.fill('10');
+    await limit.fill('10');
+    await save();
+    await shopperSees('Sign up for 10% off your first order');
+  });
+
   test('admin sets the home page cover images from their own photos', async ({ page, browser }) => {
     await login(page, ADMIN);
     await page.goto('/admin/home');

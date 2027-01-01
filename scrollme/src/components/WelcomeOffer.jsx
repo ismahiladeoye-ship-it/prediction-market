@@ -34,7 +34,7 @@ const Photo = styled.img`
   width: 100%;
   min-height: 0;
   object-fit: cover;
-  object-position: 50% 18%;
+  object-position: 50% 8%;
   mask-image: linear-gradient(#000 70%, transparent);
   @media (max-height: 600px) {
     display: none;

@@ -21,7 +21,7 @@
 | L18 | **Customers received admins' status notes and admin account ids** in their order data (not shown on the page). | Customers get each step's status and time only. Admins still see notes. | `checkout.test.js` "shows customers each step…" |
 | L19 | **Exact stock could be worked out in the bag** by trying quantities up to 20. Public product data also carried SKU, weight and parcel size. | At most 5 of one item per bag (below the usual stock of 10).<br>Public product responses leave out SKU, weight and dimensions. | `cart.test.js` "quantity limit", `stockPrivacy.test.js` "leave out internal fields" |
 | L20 | **Reset codes would have been written to the logs** if email was not set up in production (the code is in the email subject). | Logged subjects have 6-digit numbers hidden. | `emailVerification.test.js` "mail logs" |
-| L21 | **Newsletter sign-ups were unlimited**, and the admin list came back in one response. | 10 sign-ups an hour per IP, counting every request. The admin list is paged (up to 500 a page). | `newsletter.test.js` "pages the list", `ratelimit.test.js` newsletter |
+| L21 | **Newsletter sign-ups were unlimited**, and the admin list came back in one response. | 30 sign-ups an hour per IP, counting every request (10 until the list came with a discount code; phones on one network can share an IP). The admin list is paged (up to 500 a page). | `newsletter.test.js` "pages the list", `ratelimit.test.js` newsletter |
 
 **Still true, by design:**
 - Stock is counted per product, not per size, so a shoe can sell in a size that has run out (documented in [BULK_UPLOAD.md](../BULK_UPLOAD.md)).
@@ -173,7 +173,7 @@ That is **111 findings in total**: 31 in the code and configuration, plus 80 dep
 | I5 | The CSP allows inline styles. | Needed by the CSS-in-JS libraries; scripts stay restricted. |
 | I6 | GitHub Actions are pinned to version tags, not commit SHAs. | Workflow permissions are read-only; pinning to SHAs is a further hardening step. |
 | I7 | The original ScrollMe author's Firebase web key is in the git history (import commit). | Firebase web keys are public by design. It belongs to the original project, not this store, and is no longer in the code. |
-| I8 | The newsletter has no double opt-in or unsubscribe endpoint. | No emails are sent by the app yet; add both before sending marketing email. |
+| I8 | The mailing list has no double opt-in. | The only email it sends is the discount code, with an unsubscribe link: one a day to an address and 50 a day in all. The date and form of each sign-up are kept as the record of consent. |
 | I9 | The signed-in user's name and email are kept in browser storage until logout. | No tokens are stored there (they are httpOnly cookies). |
 | I10 | Backups are not encrypted, and `MONGODB_URI` is passed on the `mongodump` command line. | Store backups on encrypted storage. On shared hosts, use a mongodump config file for credentials. |
 | I11 | A payment whose amount differs from the order is marked paid and flagged. | Deliberate, so money received is never lost track of; staff review flagged orders. |

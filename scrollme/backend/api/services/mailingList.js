@@ -40,6 +40,7 @@ const sendCode = (subscriber, { code, percent, maxOffCents, expiresAt }) =>
   afterResponse(
     (async () => {
       const shop = await getShopDetails();
+      const unsubscribe = unsubscribeUrl(subscriber._id);
       const limit = maxOffCents ? `, takes up to ${money(maxOffCents, getConfig().CURRENCY).replace('.00', '')} off` : '';
       const content = render({
         shop,
@@ -50,9 +51,15 @@ const sendCode = (subscriber, { code, percent, maxOffCents, expiresAt }) =>
           { text: `Add it in your bag or at the checkout. It works once${limit} and lasts until ${lastDay(expiresAt)}.` },
         ],
         button: { label: 'Shop now', url: new URL('/products', getConfig().APP_URL).toString() },
-        unsubscribeUrl: unsubscribeUrl(subscriber._id),
+        unsubscribeUrl: unsubscribe,
       });
-      await mailer.sendMail({ to: subscriber.email, replyTo: shop.email || undefined, subject: `Your ${percent}% off code: ${code}`, ...content });
+      await mailer.sendMail({
+        to: subscriber.email,
+        replyTo: shop.email || undefined,
+        subject: `Your ${percent}% off code: ${code}`,
+        unsubscribeUrl: unsubscribe,
+        ...content,
+      });
     })().catch((err) => logger.error('email_failed', { kind: 'discount_code', err }))
   );
 

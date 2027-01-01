@@ -68,9 +68,14 @@ describe('configuration', () => {
     try {
       await jest.isolateModulesAsync(async () => {
         const nodemailer = require('nodemailer');
-        const create = jest.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: jest.fn().mockResolvedValue({}) });
-        const result = await require('../api/services/mailer').sendMail({ to: 'a@example.com', subject: 'Hi', text: 'Hi' });
-        expect(result).toEqual({ delivered: true });
+        const send = jest.fn().mockResolvedValue({});
+        const create = jest.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: send });
+        const { sendMail } = require('../api/services/mailer');
+        expect(await sendMail({ to: 'a@example.com', subject: 'Hi', text: 'Hi' })).toEqual({ delivered: true });
+        expect(send.mock.calls[0][0].list).toBeUndefined();
+        // Marketing emails also tell mail apps how to unsubscribe.
+        await sendMail({ to: 'a@example.com', subject: 'Hi', text: 'Hi', unsubscribeUrl: 'https://shop.example/unsubscribe?id=1' });
+        expect(send.mock.calls[1][0].list).toEqual({ unsubscribe: 'https://shop.example/unsubscribe?id=1' });
         expect(create).toHaveBeenCalledWith({ host: 'smtp.resend.com', port: 465, secure: true, auth: { user: 'resend', pass: 're_test_123' } });
       });
     } finally {
