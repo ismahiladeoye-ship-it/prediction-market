@@ -1,4 +1,5 @@
 const request = require('supertest');
+const Product = require('../api/models/productModel');
 const { useTestApp, signedInAgent, createProduct } = require('./helpers/setup');
 
 const ctx = useTestApp();
@@ -27,13 +28,33 @@ describe('stock counts are private to admins', () => {
   });
 
   it('product responses leave out internal fields', async () => {
-    const product = await createProduct({ name: 'Boxed', sizes: [], sku: 'INT-001', weight: 1.2, dimensions: { length: 30, width: 20, height: 10 } });
+    const product = await createProduct({
+      name: 'Boxed',
+      sizes: [],
+      sku: 'INT-001',
+      weight: 1.2,
+      dimensions: { length: 30, width: 20, height: 10 },
+      price: 40,
+      retailPrice: 60,
+      sourceUrl: '/brand/x/y-1',
+      sourceCode: '1',
+      sourceSize: '50ml',
+      priceLocked: true,
+      hiddenBySync: true,
+      sourceCheckedAt: new Date(),
+    });
     const page = (await request(ctx.app).get(`/api/product/${product.id}`)).body;
     const listed = (await request(ctx.app).get('/api/product/list')).body.products[0];
-    for (const p of [page, listed]) {
-      for (const field of ['sku', 'weight', 'dimensions', '__v', 'stock']) expect(p).not.toHaveProperty(field);
+    const onHomePage = (await request(ctx.app).get('/api/product/highlights')).body.specials[0];
+    // Every field the model marks private, plus what the list only uses to put itself in order.
+    const marked = Object.values(Product.schema.paths)
+      .filter((path) => path.options.select === false)
+      .map((path) => path.path);
+    expect(marked).toContain('sourceUrl');
+    for (const p of [page, listed, onHomePage]) {
+      expect(p.name).toBe('Boxed');
+      for (const field of ['sku', 'weight', 'dimensions', '__v', 'stock', 'shelf', 'drawing', ...marked]) expect(p).not.toHaveProperty(field);
     }
-    expect(page.name).toBe('Boxed');
   });
 
   it('the bag and wishlist never reveal how many are left', async () => {

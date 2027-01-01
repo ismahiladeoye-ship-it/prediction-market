@@ -88,6 +88,7 @@ describe('home page highlights', () => {
 
   it('only shows products with a photo, counting photos the shop adds by name', async () => {
     await createProduct({ name: 'Drawing Only Deal', brand: 'Puma', subcategory: 'kind-a', price: 10, retailPrice: 100, imageUrl: '', images: [] });
+    await createProduct({ name: 'Drawing Only Pinned', brand: 'Fila', subcategory: 'kind-d', price: 10, imageUrl: '', tags: ['special'] });
     await createProduct({ name: 'Drawing Only New', brand: 'Vans', subcategory: 'kind-b', price: 10, imageUrl: '', createdAt: new Date('2026-12-01') });
     await createProduct({
       name: 'Uploaded Photo Deal',

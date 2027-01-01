@@ -7,15 +7,23 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const SORTS = {
   newest: { createdAt: -1, _id: -1 },
-  // Price-on-request items have no real price, so they go last either way.
-  price_asc: { priceOnRequest: 1, price: 1, _id: 1 },
-  price_desc: { priceOnRequest: 1, price: -1, _id: -1 },
+  price_asc: { price: 1, _id: 1 },
+  price_desc: { price: -1, _id: -1 },
   rating: { 'ratings.averageRating': -1, 'ratings.numberOfReviews': -1, _id: 1 },
   name: { name: 1, _id: 1 },
 };
 
 // Internal fields (SKU, parcel weight and size) stay out of public responses.
 const PUBLIC_FIELDS = '-__v -sku -weight -dimensions';
+// Aggregations ignore select: false, so the sourcing fields are dropped here too.
+const HIDDEN = { __v: 0, sku: 0, weight: 0, dimensions: 0, sourceUrl: 0, sourceCode: 0, sourceSize: 0, priceLocked: 0, hiddenBySync: 0, sourceCheckedAt: 0 };
+
+// A real photo is one uploaded in Admin, or one the shop adds by product name
+// (src/shopPhotos.json and src/modelPhotos.json). Anything else shows a drawing.
+const NAMED_PHOTOS = [...Object.keys(require('../../../src/shopPhotos.json')), ...Object.keys(require('../../../src/modelPhotos.json'))];
+const HAS_PHOTO = {
+  $or: [{ $gt: [{ $size: { $cond: [{ $isArray: '$images' }, '$images', []] } }, 0] }, { $gt: ['$imageUrl', ''] }, { $in: ['$name', NAMED_PHOTOS] }],
+};
 
 // Customers see whether an item can be bought, never how many are left: stock
 // counts are for the shop's admins only (the admin API keeps them).
@@ -60,6 +68,8 @@ const buildFilter = (query, { includeInactive = false } = {}) => {
   return filter;
 };
 
+const pageOf = ({ page, limit }, products, totalProducts) => ({ page, limit, totalProducts, totalPages: Math.ceil(totalProducts / limit), products });
+
 const paginate = async (filter, query) => {
   const { page, limit, sort } = query;
   const [products, totalProducts] = await Promise.all([
@@ -71,13 +81,49 @@ const paginate = async (filter, query) => {
       .lean(),
     Product.countDocuments(filter),
   ]);
-  return { page, limit, totalProducts, totalPages: Math.ceil(totalProducts / limit), products };
+  return pageOf(query, products, totalProducts);
+};
+
+// Shoppers see what they can buy online first, whichever order they pick, then
+// contact-only items (they have no price to sort by), then anything sold out.
+// The usual order (newest first) also puts products with a photo ahead of ones
+// that would only show a drawing (owner's request, Jan 2027). Worked out here
+// because older products have no priceOnRequest field at all, and sorting on the
+// field itself would list those separately.
+const SHELVES = {
+  shelf: {
+    $switch: {
+      branches: [
+        { case: { $lte: ['$stock', 0] }, then: 2 },
+        { case: '$priceOnRequest', then: 1 },
+      ],
+      default: 0,
+    },
+  },
+  drawing: { $cond: [HAS_PHOTO, 0, 1] },
+};
+const shopSort = (sort) => ({ shelf: 1, ...(sort === 'newest' && { drawing: 1 }), ...SORTS[sort] });
+
+const paginateForShoppers = async (filter, query) => {
+  const { page, limit, sort } = query;
+  const [products, totalProducts] = await Promise.all([
+    Product.aggregate([
+      { $match: filter },
+      { $addFields: SHELVES },
+      { $sort: shopSort(sort) },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $project: { ...HIDDEN, shelf: 0, drawing: 0 } },
+    ]),
+    Product.countDocuments(filter),
+  ]);
+  return pageOf(query, products, totalProducts);
 };
 
 // Controller to list products with search, filters, sorting and pagination
 exports.listProducts = async (req, res) => {
   const query = req.validatedQuery;
-  const result = await paginate(buildFilter(query), query);
+  const result = await paginateForShoppers(buildFilter(query), query);
   res.status(200).json({ ...result, products: result.products.map(toPublic) });
 };
 
@@ -146,8 +192,6 @@ exports.getProductById = async (req, res) => {
 // of item so each row is varied. "Hot & trending": the most bought in the last 30 days, topped up with
 // the newest arrivals. "Specials": the biggest savings on the retail price.
 const HIGHLIGHTS = 7;
-// Aggregations ignore select: false, so the sourcing fields are dropped here too.
-const HIDDEN = { __v: 0, sku: 0, weight: 0, dimensions: 0, sourceUrl: 0, sourceCode: 0, sourceSize: 0, priceLocked: 0, hiddenBySync: 0, sourceCheckedAt: 0 };
 // One product per kind of item (subcategory), best first; the caller then keeps
 // one per brand too, so each row mixes trainers, hoodies, perfume and so on.
 const onePerKind = (sort) => [
@@ -162,16 +206,11 @@ const brandOnce = (list, brands = new Set()) => list.filter((p) => !brands.has(p
 // the Specials row; the biggest savings fill the rest.
 const SPECIAL_TAG = /^specials?$/i;
 
-// Both rows show only products with a real photo: one uploaded in Admin, or one
-// the shop adds by product name (src/shopPhotos.json and src/modelPhotos.json).
-// Products that would only show a drawing are left out.
-const NAMED_PHOTOS = [...Object.keys(require('../../../src/shopPhotos.json')), ...Object.keys(require('../../../src/modelPhotos.json'))];
-const WITH_PHOTO = { $or: [{ 'images.0': { $exists: true } }, { imageUrl: { $nin: ['', null] } }, { name: { $in: NAMED_PHOTOS } }] };
-
-// Premium (price-on-request) pieces stay off the home page: they live on the
-// Premium page and in their own sections (owner's request, Dec 2026).
+// Both rows leave out products without a photo. Premium (price-on-request)
+// pieces stay off the home page too: they live on the Premium page and in their
+// own sections (owner's request, Dec 2026).
 exports.highlights = async (req, res) => {
-  const forSale = { isActive: true, stock: { $gt: 0 }, priceOnRequest: { $ne: true }, ...WITH_PHOTO };
+  const forSale = { isActive: true, stock: { $gt: 0 }, priceOnRequest: { $ne: true }, $expr: HAS_PHOTO };
   const pinned = await Product.find({ ...forSale, tags: SPECIAL_TAG })
     .sort({ updatedAt: -1, _id: 1 })
     .limit(HIGHLIGHTS)
