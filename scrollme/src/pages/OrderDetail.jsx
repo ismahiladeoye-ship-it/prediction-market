@@ -17,6 +17,7 @@ import PaymentMethodSheet from '../components/payment/PaymentMethodSheet';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { unavailableMethods } from '../utils/paymentMethods';
 import { trackPurchase } from '../utils/analytics';
+import { markOfferSeen } from '../utils/welcomeOffer';
 
 const OrderDetail = () => {
   const { orderId } = useParams();
@@ -78,7 +79,9 @@ const OrderDetail = () => {
   }, [load, checkout, dispatch]);
 
   useEffect(() => {
-    if (checkout === 'success' && order?.payment.status === 'paid') trackPurchase(order);
+    if (checkout !== 'success' || order?.payment.status !== 'paid') return;
+    trackPurchase(order);
+    markOfferSeen(); // it is for first orders only
   }, [checkout, order]);
 
   const handlePay = async () => {

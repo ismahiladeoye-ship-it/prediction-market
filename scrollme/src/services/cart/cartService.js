@@ -15,3 +15,8 @@ export const deleteCartItemAPI = async ({ productId, size = '' }) =>
   (await client.delete(CART_ENDPOINTS.DELETE_CART_ITEM, { data: { productId, size } })).data;
 
 export const clearCartAPI = async () => (await client.delete(CART_ENDPOINTS.CLEAR_CART)).data;
+
+export const addDiscountAPI = async ({ code, delivery }) =>
+  (await client.post(CART_ENDPOINTS.DISCOUNT, { code }, { params: { delivery } })).data;
+
+export const removeDiscountAPI = async ({ delivery }) => (await client.delete(CART_ENDPOINTS.DISCOUNT, { params: { delivery } })).data;

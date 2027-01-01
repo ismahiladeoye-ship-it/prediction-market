@@ -42,9 +42,10 @@ const shopFooterLines = (shop) =>
   ].filter(Boolean);
 
 // One email, as plain text and simple HTML. Blocks are { text } paragraphs,
-// { lines } (address-like), { quote } (what someone wrote to us) or
-// { rows: [[label, value], ...] }; all escaped.
-const render = ({ shop, heading, blocks, button }) => {
+// { lines } (address-like), { quote } (what someone wrote to us), { code } (a
+// discount code) or { rows: [[label, value], ...] }; all escaped. Marketing
+// emails have an unsubscribeUrl.
+const render = ({ shop, heading, blocks, button, unsubscribeUrl }) => {
   const footer = shopFooterLines(shop);
   const text = [
     heading,
@@ -53,11 +54,12 @@ const render = ({ shop, heading, blocks, button }) => {
       if (b.rows) return [...b.rows.map(([l, v]) => `${l}  ${v}`), ''];
       if (b.lines) return [...b.lines, ''];
       if (b.quote) return [...b.quote.split('\n').map((l) => `> ${l}`), ''];
-      return [b.text, ''];
+      return [b.code || b.text, ''];
     }),
     ...(button ? [`${button.label}: ${button.url}`, ''] : []),
     '—',
     ...footer,
+    ...(unsubscribeUrl ? ['', `Unsubscribe: ${unsubscribeUrl}`] : []),
   ].join('\n');
 
   const block = (b) => {
@@ -78,6 +80,11 @@ const render = ({ shop, heading, blocks, button }) => {
         .map(escapeHtml)
         .join('<br>')}</blockquote>`;
     }
+    if (b.code) {
+      return `<p style="margin:0 0 18px;padding:16px;border:2px dashed #111;border-radius:10px;text-align:center;font-size:24px;font-weight:700;letter-spacing:2px">${escapeHtml(
+        b.code
+      )}</p>`;
+    }
     return `<p style="margin:0 0 18px;line-height:1.5">${escapeHtml(b.text)}</p>`;
   };
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;color:#111">
@@ -96,7 +103,9 @@ ${
     : ''
 }
 </div>
-<p style="font-size:12px;color:#666;line-height:1.5;padding:16px 8px">${footer.map(escapeHtml).join('<br>')}</p>
+<p style="font-size:12px;color:#666;line-height:1.5;padding:16px 8px">${footer.map(escapeHtml).join('<br>')}${
+    unsubscribeUrl ? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:#666">Unsubscribe</a>` : ''
+  }</p>
 </div></body></html>`;
   return { text, html };
 };
@@ -126,6 +135,7 @@ const itemRows = (order) => order.items.map((i) => [`${i.name}${i.size ? ` (size
 
 const totalRows = (order) => [
   ['Subtotal', money(order.amounts.subtotalCents, order.currency)],
+  ...(order.amounts.discountCents ? [['Discount', `−${money(order.amounts.discountCents, order.currency)}`]] : []),
   ['Delivery', order.amounts.shippingCents ? money(order.amounts.shippingCents, order.currency) : 'Free'],
   ...(order.amounts.taxCents ? [['Tax', money(order.amounts.taxCents, order.currency)]] : []),
   ['Total', money(order.amounts.totalCents, order.currency)],
@@ -380,5 +390,6 @@ module.exports = {
   sendMessageReply,
   sendPriceSyncReport,
   render,
+  money,
   escapeHtml,
 };

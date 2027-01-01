@@ -8,6 +8,7 @@ const guestCartSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true },
     items: Cart.schema.obj.items,
+    discountCode: Cart.schema.obj.discountCode,
     // Set while a checkout is being placed (see services/orders.js).
     checkoutLockUntil: Date,
     expiresAt: { type: Date, required: true },

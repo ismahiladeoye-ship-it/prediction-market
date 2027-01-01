@@ -17,6 +17,7 @@ const STARTER = {
   socials: { ...storeConfig.socials },
   delivery: null,
   klarnaMaxItemPrice: null,
+  welcomeOffer: null, // { percent, maxOff, days } for joining the mailing list
   configured: false,
   loaded: false,
 };

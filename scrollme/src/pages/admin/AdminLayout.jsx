@@ -75,6 +75,9 @@ const AdminLayout = () => {
           <NavLink to='/admin/messages' style={tabStyle}>
             Messages
           </NavLink>
+          <NavLink to='/admin/mailing-list' style={tabStyle}>
+            Mailing list
+          </NavLink>
           <NavLink to='/admin/home' style={tabStyle}>
             Home page
           </NavLink>

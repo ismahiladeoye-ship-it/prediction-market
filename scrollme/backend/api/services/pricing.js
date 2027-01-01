@@ -16,22 +16,30 @@ const shippingCents = (subtotalCents, deliveryMethod = 'standard') => {
   return toCents(deliveryMethod === 'express' ? config.SHIPPING_EXPRESS : config.SHIPPING_STANDARD);
 };
 
-// lines: [{ unitPriceCents, quantity }]
-const computeTotals = (lines, deliveryMethod = 'standard') => {
+// What a code ({ percent, maxOffCents }) takes off the price of the items.
+const discountOn = (subtotalCents, discount) =>
+  discount ? Math.min(Math.round((subtotalCents * discount.percent) / 100), discount.maxOffCents ?? Infinity) : 0;
+
+// lines: [{ unitPriceCents, quantity }]. Free delivery goes by the price before
+// the discount, so using a code never adds a delivery charge.
+const computeTotals = (lines, deliveryMethod = 'standard', discount = null) => {
   const config = getConfig();
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
-  const taxCents = Math.round(subtotalCents * config.TAX_RATE);
+  const discountCents = discountOn(subtotalCents, discount);
+  const taxCents = Math.round((subtotalCents - discountCents) * config.TAX_RATE);
   const ship = shippingCents(subtotalCents, deliveryMethod);
   return {
     subtotalCents,
+    discountCents,
     taxCents,
     shippingCents: ship,
-    totalCents: subtotalCents + taxCents + ship,
+    totalCents: subtotalCents - discountCents + taxCents + ship,
   };
 };
 
 const totalsToJSON = (totals) => ({
   subtotal: fromCents(totals.subtotalCents),
+  discount: fromCents(totals.discountCents),
   tax: fromCents(totals.taxCents),
   shipping: fromCents(totals.shippingCents),
   total: fromCents(totals.totalCents),

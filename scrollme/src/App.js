@@ -16,6 +16,7 @@ import VerifyEmail from './pages/VerifyEmail';
 import useAuthCheck from './hooks/useAuthCheck';
 import CookieNotice from './components/CookieNotice';
 import Analytics from './components/Analytics';
+import WelcomeOffer from './components/WelcomeOffer';
 import { departments, sectionsFor } from './utils/taxonomy';
 const LazyAllProducts = lazy(() => import('./pages/AllProducts'));
 const LazyCategoryProducts = lazy(() => import('./pages/CategoryProducts'));
@@ -38,10 +39,12 @@ const LazyAdminOrderBook = lazy(() => import('./pages/admin/AdminOrderBook'));
 const LazyAdminHome = lazy(() => import('./pages/admin/AdminHome'));
 const LazyAdminShopDetails = lazy(() => import('./pages/admin/AdminShopDetails'));
 const LazyAdminMessages = lazy(() => import('./pages/admin/AdminMessages'));
+const LazyAdminMailingList = lazy(() => import('./pages/admin/AdminMailingList'));
 const LazyTerms = lazy(() => import('./pages/legal/Terms'));
 const LazyPrivacy = lazy(() => import('./pages/legal/Privacy'));
 const LazyReturns = lazy(() => import('./pages/legal/Returns'));
 const LazyDelivery = lazy(() => import('./pages/legal/Delivery'));
+const LazyUnsubscribe = lazy(() => import('./pages/Unsubscribe'));
 
 const protect = (element, options) => <ProtectedRoute {...options}>{element}</ProtectedRoute>;
 // Pages for everyone: buying needs no account.
@@ -79,6 +82,7 @@ function App() {
             <Route path='home' element={<LazyAdminHome />} />
             <Route path='shop' element={<LazyAdminShopDetails />} />
             <Route path='messages' element={<LazyAdminMessages />} />
+            <Route path='mailing-list' element={<LazyAdminMailingList />} />
             <Route path='import' element={<LazyAdminImport />} />
             <Route path='security' element={<LazyAdminSecurity />} />
           </Route>
@@ -105,6 +109,7 @@ function App() {
           <Route path='/privacy' element={<LazyPrivacy />} />
           <Route path='/returns' element={<LazyReturns />} />
           <Route path='/delivery' element={<LazyDelivery />} />
+          <Route path='/unsubscribe' element={<LazyUnsubscribe />} />
           <Route path='/login' element={<Login />} />
           <Route path='/forgot-password' element={<ForgotPassword />} />
           {/* Reset links from before 6-digit codes. */}
@@ -119,6 +124,7 @@ function App() {
         </Routes>
       </Suspense>
       <CookieNotice />
+      <WelcomeOffer />
       <Analytics />
     </div>
   );

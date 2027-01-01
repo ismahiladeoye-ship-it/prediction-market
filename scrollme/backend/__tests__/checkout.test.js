@@ -159,7 +159,7 @@ describe('checkout (mock provider)', () => {
     const order = res.body.order;
     expect(order.status).toBe('pending_payment');
     // subtotal 50, tax 10% = 5, express 40
-    expect(order.summary).toEqual({ subtotal: 50, tax: 5, shipping: 40, total: 95, currency: 'gbp' });
+    expect(order.summary).toEqual({ subtotal: 50, discount: 0, tax: 5, shipping: 40, total: 95, currency: 'gbp' });
     expect(order.shippingAddress.country).toBe('GB');
     expect(order.shippingAddress.postalCode).toBe('N1 9GU');
     expect((await Product.findById(product.id)).stock).toBe(3);

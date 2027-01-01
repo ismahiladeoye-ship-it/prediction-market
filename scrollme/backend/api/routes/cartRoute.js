@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { shopper } = require('../middleware/authMiddleware');
-const { guestBagLimiter } = require('../middleware/rateLimit');
+const { guestBagLimiter, discountLimiter } = require('../middleware/rateLimit');
 const validate = require('../middleware/validate');
 const cartController = require('../controllers/cartController');
 const s = require('../validators/schemas');
@@ -24,5 +24,7 @@ router.delete(
   asyncHandler(cartController.deleteCartItem)
 );
 router.delete('/clear', asyncHandler(cartController.clearCart));
+router.post('/discount', discountLimiter, validate({ body: s.discountCode }), asyncHandler(cartController.addDiscount));
+router.delete('/discount', asyncHandler(cartController.removeDiscount));
 
 module.exports = router;

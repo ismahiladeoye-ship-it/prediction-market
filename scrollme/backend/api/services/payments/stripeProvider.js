@@ -32,16 +32,39 @@ const stripeImage = (url, appUrl) => {
   return absolute && /^https:\/\//.test(absolute) ? absolute : null;
 };
 
+// The items as Stripe charges them. Stripe has no minus lines, so a discount is
+// shared over the items by price. Each item is then one line for its whole
+// quantity, and rounding the running total keeps the sum right to the penny.
+const itemLines = ({ items, amounts }) => {
+  const lines = items.map((item) => ({ item, name: item.size ? `${item.name} (size ${item.size})` : item.name }));
+  if (!amounts.discountCents) return lines.map(({ item, name }) => ({ item, name, quantity: item.quantity, cents: item.unitPriceCents }));
+  let priced = 0;
+  let takenOff = 0;
+  return lines.map(({ item, name }) => {
+    priced += item.lineTotalCents;
+    const share = Math.round((amounts.discountCents * priced) / amounts.subtotalCents) - takenOff;
+    takenOff += share;
+    return {
+      item,
+      name: item.quantity > 1 ? `${name} × ${item.quantity}` : name,
+      description: 'Price after your discount',
+      quantity: 1,
+      cents: item.lineTotalCents - share,
+    };
+  });
+};
+
 // Uses Stripe Checkout (hosted page): card data never touches this server.
 const createCheckout = async (order) => {
   const config = getConfig();
-  const lineItems = order.items.map((item) => ({
-    quantity: item.quantity,
+  const lineItems = itemLines(order).map(({ item, name, description, quantity, cents }) => ({
+    quantity,
     price_data: {
       currency: order.currency,
-      unit_amount: item.unitPriceCents,
+      unit_amount: cents,
       product_data: {
-        name: item.size ? `${item.name} (size ${item.size})` : item.name,
+        name,
+        ...(description ? { description } : {}),
         ...(stripeImage(item.imageUrl, config.APP_URL) ? { images: [stripeImage(item.imageUrl, config.APP_URL)] } : {}),
       },
     },

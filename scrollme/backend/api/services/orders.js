@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const mongoose = require('mongoose');
 const Order = require('../models/orderModel');
 const GuestCart = require('../models/guestCartModel');
 const User = require('../models/userModel');
@@ -7,6 +8,7 @@ const { buildCartView } = require('../controllers/cartController');
 const { computeTotals, deliveryMethods } = require('./pricing');
 const { reserveStock, releaseStock } = require('./inventory');
 const { findBag } = require('./guests');
+const { claimCode, releaseCode, USED } = require('./discounts');
 const { getProvider } = require('./payments');
 const { checkPaymentMethod } = require('./payments/methods');
 const { badRequest, conflict, HttpError } = require('../utils/httpError');
@@ -82,14 +84,21 @@ const replaceUnpaidOrder = async ({ userId, guestKey }) => {
   return null;
 };
 
+const discountRefused = (problem) => {
+  const message = `${problem} Remove it to carry on.`;
+  return conflict(message, [{ field: 'discountCode', message }]);
+};
+
 const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMethod }) => {
   const config = getConfig();
   const { userId, guestKey, email, confirmed } = shopper;
   const alreadyPaid = await replaceUnpaidOrder(shopper);
   if (alreadyPaid) return { order: alreadyPaid, checkoutUrl: null };
-  const view = await buildCartView(await findBag(shopper), deliveryMethod);
+  const view = await buildCartView(await findBag(shopper), { deliveryMethod, email });
   if (!view.lines.length) throw badRequest('Your cart is empty');
   if (view.issues.length) throw conflict(view.issues[0].message, view.issues);
+  // Never quietly charge more than they expect: they take the code off themselves.
+  if (view.discountProblem) throw discountRefused(view.discountProblem);
   if (!confirmed && view.totalQuantity > MAX_ITEMS_UNCONFIRMED) {
     throw conflict(`Orders of more than ${MAX_ITEMS_UNCONFIRMED} items need an account with a confirmed email address. Please take some out, or sign in.`);
   }
@@ -106,13 +115,17 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
     lineTotalCents: l.unitPriceCents * l.quantity,
   }));
   checkPaymentMethod(paymentMethod, items);
-  const amounts = computeTotals(items, deliveryMethod);
+  const { discount } = view;
+  const amounts = computeTotals(items, deliveryMethod, discount);
 
+  const orderId = new mongoose.Types.ObjectId();
   await reserveStock(items);
   const provider = getProvider();
   let order;
   try {
+    if (discount && !(await claimCode(discount.code, orderId))) throw discountRefused(USED);
     order = await Order.create({
+      _id: orderId,
       orderNumber: newOrderNumber(),
       userId,
       guestKey: userId ? undefined : guestKey,
@@ -122,6 +135,7 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
       deliveryMethod,
       currency: config.CURRENCY,
       amounts,
+      discountCode: discount?.code,
       status: 'pending_payment',
       statusHistory: [{ status: 'pending_payment', by: userId }],
       stockReserved: true,
@@ -133,8 +147,9 @@ const placeOrder = async (shopper, { shippingAddress, deliveryMethod, paymentMet
     await order.save();
     return { order, checkoutUrl: session.url };
   } catch (err) {
-    // Payment session could not be opened: give the stock back and void the order.
+    // Payment session could not be opened: give the stock and the code back, and void the order.
     await releaseStock(items);
+    if (discount) await releaseCode(orderId);
     if (order) {
       await Order.updateOne(
         { _id: order._id },
@@ -154,6 +169,7 @@ const removePurchasedFromCart = async (order) => {
   const cart = await findBag(order);
   if (!cart) return;
   cart.items = cart.items.filter((i) => !order.items.some((o) => o.productId.equals(i.productId) && (o.size || '') === (i.size || '')));
+  if (cart.discountCode === order.discountCode) cart.discountCode = undefined;
   await cart.save();
 };
 
@@ -196,6 +212,8 @@ const markOrderPaid = async (orderId, { reference, amountTotal } = {}) => {
 
   // Paid after the reservation expired and the order was cancelled: try to take the stock again.
   if (order.status === 'cancelled') {
+    // They paid the discounted price, so it stands even if the code has since been used.
+    if (order.discountCode) await claimCode(order.discountCode, order._id);
     try {
       await reserveStock(order.items);
       order.status = 'paid';
@@ -248,6 +266,7 @@ const changeStatus = async (order, status, { by, note, trackingNumber } = {}) =>
     throw conflict('This order was just changed by someone else. Refresh the page and try again.');
   }
   if (release) await releaseStock(updated.items);
+  if (updated.discountCode && ['cancelled', 'refunded'].includes(status)) await releaseCode(updated._id);
   if (status === 'paid') notifyOrderPaid(updated);
   else notifyOrderStatus(updated);
   return updated;
@@ -278,6 +297,7 @@ const releaseExpiredOrders = async (now = new Date()) => {
       await releaseStock(claimed.items);
       released += 1;
     }
+    if (claimed?.discountCode) await releaseCode(claimed._id);
   }
   if (released) logger.info('reservations_released', { count: released });
   return released;

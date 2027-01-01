@@ -158,6 +158,7 @@ const AdminOrderBook = () => {
       ...products.map((p) => [p.name, p.sku, p.brand, p.category, sizesText(p.sizes), p.quantity, p.sales, p.stock ?? '']),
       [],
       ['Total products', '', '', '', '', summary.itemsSold, summary.productSales, ''],
+      ['Discounts given', '', '', '', '', '', -summary.discounts, ''],
       ['Delivery charged', '', '', '', '', '', summary.delivery, ''],
       ['Orders', '', '', '', '', summary.orders, summary.total, ''],
     ]);
@@ -200,7 +201,12 @@ const AdminOrderBook = () => {
             <Card
               label='Sales'
               value={formatPrice(s.total)}
-              help={`Products ${formatPrice(s.productSales)} + delivery ${formatPrice(s.delivery)}${s.tax ? ` + tax ${formatPrice(s.tax)}` : ''}`}
+              help={[
+                `Products ${formatPrice(s.productSales)}`,
+                s.discounts ? ` − discounts ${formatPrice(s.discounts)}` : '',
+                ` + delivery ${formatPrice(s.delivery)}`,
+                s.tax ? ` + tax ${formatPrice(s.tax)}` : '',
+              ].join('')}
             />
             <Card label='Average order' value={formatPrice(s.averageOrder)} />
           </SimpleGrid>

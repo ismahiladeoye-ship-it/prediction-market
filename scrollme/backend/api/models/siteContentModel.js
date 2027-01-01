@@ -33,15 +33,19 @@ const businessSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Money off for joining the mailing list, edited in Admin → Mailing list.
+const offerSchema = new mongoose.Schema({ on: Boolean, percent: Number, maxOff: Number, days: Number }, { _id: false });
+
 // Content the shop owner edits without a code change, one document each:
 // _id 'home' (cover images; when missing the storefront shows its starter
-// slides) or 'business' (shop details).
+// slides), 'business' (shop details) or 'offer' (mailing list).
 const siteContentSchema = new mongoose.Schema(
   {
     _id: { type: String },
     heroSlides: { type: [slideSchema], default: undefined },
     heroMono: { type: Boolean, default: true },
     business: businessSchema,
+    offer: offerSchema,
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

@@ -111,6 +111,11 @@ const OrderDrawer = ({ orderId, onClose, onChanged }) => {
                 Subtotal {formatPrice(order.summary.subtotal)} · Tax {formatPrice(order.summary.tax)} · Delivery{' '}
                 {formatPrice(order.summary.shipping)}
               </Text>
+              {order.discountCode && (
+                <Text textAlign='right'>
+                  Discount −{formatPrice(order.summary.discount)} (code {order.discountCode})
+                </Text>
+              )}
               <Text textAlign='right' fontSize='lg' fontWeight={600}>
                 Total {formatPrice(order.summary.total)}
               </Text>

@@ -5,6 +5,9 @@ const { Schema } = mongoose;
 // sourced (processing), out for delivery (shipped), delivered, cancelled, refunded.
 const STATUSES = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
+// Paid for, and the money kept.
+const SOLD = ['paid', 'processing', 'shipped', 'delivered'];
+
 // Allowed status changes. Anything else is rejected by the order service.
 const TRANSITIONS = {
   pending_payment: ['paid', 'cancelled'],
@@ -55,17 +58,21 @@ const orderSchema = new Schema(
     // Either the customer's account or, for an order placed without one, the bag it came from.
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: [needsAccount, 'An order needs an account or a guest bag'], index: true },
     guestKey: String,
-    email: { type: String, required: true },
+    // Looked up to see whether someone has bought before (services/discounts.js).
+    email: { type: String, required: true, index: true },
     items: { type: [orderItemSchema], validate: [(v) => v.length > 0, 'Order must contain items'] },
     shippingAddress: { type: addressSchema, required: true },
     deliveryMethod: { type: String, enum: ['standard', 'express'], required: true },
     currency: { type: String, required: true },
     amounts: {
       subtotalCents: { type: Number, required: true },
+      discountCents: { type: Number, default: 0 },
       taxCents: { type: Number, required: true },
       shippingCents: { type: Number, required: true },
       totalCents: { type: Number, required: true },
     },
+    // The code behind amounts.discountCents.
+    discountCode: String,
     status: { type: String, enum: STATUSES, default: 'pending_payment', index: true },
     statusHistory: [
       {
@@ -102,6 +109,7 @@ const orderSchema = new Schema(
 orderSchema.index({ 'payment.paidAt': 1 });
 
 orderSchema.statics.STATUSES = STATUSES;
+orderSchema.statics.SOLD = SOLD;
 orderSchema.statics.TRANSITIONS = TRANSITIONS;
 
 module.exports = mongoose.model('Order', orderSchema);

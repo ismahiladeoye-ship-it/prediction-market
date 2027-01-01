@@ -5,10 +5,10 @@ import { FaApplePay, FaCcAmex, FaCcMastercard, FaCcVisa, FaInstagram, FaTiktok, 
 import { SiKlarna } from 'react-icons/si';
 import { storeConfig } from '../data';
 import { departmentLink, departments } from '../utils/taxonomy';
-import { subscribeAPI } from '../services/newsletter/newsletterService';
-import { getErrorMessage } from '../api/client';
 import { useShopDetails } from '../context/ShopDetails';
+import useJoinList from '../hooks/useJoinList';
 import { countingEnabled, openCookieSettings } from '../utils/analytics';
+import { limitNote } from '../utils/welcomeOffer';
 
 const scroll = keyframes`
   from { transform: translateX(0); }
@@ -159,6 +159,18 @@ const Fields = styled.div`
 const Notice = styled.p`
   font-size: 14px;
   color: ${({ $error }) => ($error ? 'var(--sale)' : 'var(--ink)')};
+  strong {
+    white-space: nowrap;
+  }
+`;
+
+const SmallPrint = styled.p`
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  a {
+    text-decoration: underline;
+  }
 `;
 
 const Socials = styled.div`
@@ -230,24 +242,15 @@ const SOCIAL_ICONS = [
 
 const Footer = () => {
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState(null); // { ok, message }
-  const [busy, setBusy] = useState(false);
+  const { busy, error, joined, join } = useJoinList('footer');
   const shop = useShopDetails();
+  const offer = shop.welcomeOffer;
   const brand = shop.name.toUpperCase();
   const socials = SOCIAL_ICONS.filter(([key]) => shop.socials[key]);
 
   const subscribe = async (e) => {
     e.preventDefault();
-    setBusy(true);
-    try {
-      const res = await subscribeAPI(email.trim());
-      setStatus({ ok: true, message: res.message });
-      setEmail('');
-    } catch (err) {
-      setStatus({ ok: false, message: getErrorMessage(err, 'Please enter a valid email address.') });
-    } finally {
-      setBusy(false);
-    }
+    if (await join(email)) setEmail('');
   };
 
   return (
@@ -272,7 +275,9 @@ const Footer = () => {
 
         <div>
           <Signup onSubmit={subscribe} aria-labelledby='newsletter-title'>
-            <h2 id='newsletter-title'>Sign up for new drops and restocks</h2>
+            <h2 id='newsletter-title'>
+              {offer ? `Sign up for ${offer.percent}% off your first order` : 'Sign up for new drops and restocks'}
+            </h2>
             <Fields>
               <input
                 type='email'
@@ -287,10 +292,28 @@ const Footer = () => {
                 {busy ? 'Subscribing…' : 'Subscribe'}
               </button>
             </Fields>
-            {status && (
-              <Notice role='status' $error={!status.ok}>
-                {status.message}
+            {error && (
+              <Notice role='status' $error>
+                {error}
               </Notice>
+            )}
+            {joined && (
+              <Notice role='status'>
+                {joined.message}
+                {joined.discount && (
+                  <>
+                    {' '}
+                    Your code is <strong>{joined.discount.code}</strong>. It&apos;s already on your bag
+                    {joined.discount.emailed && ", and we've emailed it to you"}.
+                  </>
+                )}
+              </Notice>
+            )}
+            {offer && !joined && (
+              <SmallPrint>
+                Hear about new drops and restocks first. One code each{limitNote(offer)}, for {offer.days}{' '}
+                {offer.days === 1 ? 'day' : 'days'}. Unsubscribe at any time: see our <Link to='/privacy'>Privacy policy</Link>.
+              </SmallPrint>
             )}
           </Signup>
 

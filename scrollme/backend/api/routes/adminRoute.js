@@ -7,6 +7,7 @@ const admin = require('../controllers/adminController');
 const uploads = require('../controllers/uploadController');
 const site = require('../controllers/siteController');
 const contact = require('../controllers/contactController');
+const newsletter = require('../controllers/newsletterController');
 const s = require('../validators/schemas');
 const { asyncHandler } = require('../utils/httpError');
 
@@ -28,6 +29,10 @@ router.delete('/home', asyncHandler(site.resetHome));
 
 // Shop details (legal pages, footer, emails).
 router.put('/business', validate({ body: s.businessDetails }), asyncHandler(site.updateBusiness));
+
+// Money off for joining the mailing list (the list itself is GET /api/newsletter).
+router.get('/offer', asyncHandler(newsletter.getOffer));
+router.put('/offer', validate({ body: s.mailingListOffer }), asyncHandler(newsletter.updateOffer));
 
 // Product photos (multipart, one image per request).
 router.post('/uploads', uploads.receivePhoto, asyncHandler(uploads.uploadPhoto));

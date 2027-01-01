@@ -36,8 +36,10 @@ const serializeOrder = (order, { admin = false } = {}) => {
     shippingAddress: o.shippingAddress,
     deliveryMethod: o.deliveryMethod,
     currency: o.currency,
+    discountCode: o.discountCode || null,
     summary: {
       subtotal: fromCents(o.amounts.subtotalCents),
+      discount: fromCents(o.amounts.discountCents || 0),
       tax: fromCents(o.amounts.taxCents),
       shipping: fromCents(o.amounts.shippingCents),
       total: fromCents(o.amounts.totalCents),

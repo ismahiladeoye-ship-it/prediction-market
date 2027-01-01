@@ -7,8 +7,8 @@ const { fromCents } = require('../utils/money');
 const TIME_ZONE = 'Europe/London';
 // Same threshold as the dashboard's low-stock count.
 const LOW_STOCK = 5;
-// Paid orders that kept the money; cancelled/refunded ones are reported separately.
-const SOLD = ['paid', 'processing', 'shipped', 'delivered'];
+// Cancelled and refunded orders are reported separately from sold ones.
+const { SOLD } = Order;
 const REVERSED = ['cancelled', 'refunded'];
 const TREND_MONTHS = 12;
 
@@ -74,6 +74,7 @@ const monthlyOrderBook = async (month = monthOf(new Date())) => {
                 _id: null,
                 orders: { $sum: 1 },
                 subtotal: { $sum: '$amounts.subtotalCents' },
+                discounts: { $sum: '$amounts.discountCents' },
                 shipping: { $sum: '$amounts.shippingCents' },
                 tax: { $sum: '$amounts.taxCents' },
                 total: { $sum: '$amounts.totalCents' },
@@ -165,7 +166,7 @@ const monthlyOrderBook = async (month = monthOf(new Date())) => {
     })
     .sort((a, b) => b.quantity - a.quantity || b.sales - a.sales || a.name.localeCompare(b.name));
 
-  const totals = sold.totals[0] || { orders: 0, subtotal: 0, shipping: 0, tax: 0, total: 0 };
+  const totals = sold.totals[0] || { orders: 0, subtotal: 0, discounts: 0, shipping: 0, tax: 0, total: 0 };
   const trendByMonth = new Map(trend.map((t) => [t._id, t]));
   const months = Array.from({ length: TREND_MONTHS }, (_, i) => {
     const m = key(...addMonths(year, mon, -i));
@@ -181,6 +182,7 @@ const monthlyOrderBook = async (month = monthOf(new Date())) => {
       orders: totals.orders,
       itemsSold: products.reduce((n, p) => n + p.quantity, 0),
       productSales: fromCents(totals.subtotal),
+      discounts: fromCents(totals.discounts),
       delivery: fromCents(totals.shipping),
       tax: fromCents(totals.tax),
       total: fromCents(totals.total),

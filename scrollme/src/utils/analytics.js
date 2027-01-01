@@ -14,8 +14,9 @@
 // like that without asking first, as long as it says so and stops for anyone who
 // objects, so it runs until someone presses Reject. Signed-in staff are not counted.
 //
-// Neither counts the staff pages (/admin). With both off, the cookie notice stays
-// the simple "OK" version.
+// Neither counts the staff pages (/admin) or the unsubscribe page, whose address
+// has a private key in it. With both off, the cookie notice stays the simple "OK"
+// version.
 
 // Read when used (the build writes the value in), so tests can set it.
 export const gaId = () => (process.env.REACT_APP_GA_ID || '').trim();
@@ -51,7 +52,7 @@ const saveConsent = (value) => {
   }
 };
 
-const notMeasured = (pathname = '') => pathname.startsWith('/admin');
+const notMeasured = (pathname = '') => /^\/(admin|unsubscribe)(\/|$)/.test(pathname);
 
 let loaded = false;
 // Shopping steps on the current page while the cookie notice is unanswered, such
@@ -197,7 +198,12 @@ const counted = new Set();
 export const trackPurchase = ({ orderNumber, items, summary }) => {
   if (counted.has(orderNumber)) return;
   counted.add(orderNumber);
-  trackStep('purchase', items, { transaction_id: orderNumber, shipping: summary.shipping, tax: summary.tax });
+  trackStep('purchase', items, {
+    transaction_id: orderNumber,
+    shipping: summary.shipping,
+    tax: summary.tax,
+    ...(summary.discount ? { value: Math.round((summary.subtotal - summary.discount) * 100) / 100 } : {}),
+  });
 };
 
 // For tests.

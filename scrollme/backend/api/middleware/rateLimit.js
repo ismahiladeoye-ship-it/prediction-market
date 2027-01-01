@@ -69,12 +69,15 @@ const guestCheckoutLimiter = make({
 });
 // Each new guest bag is a database record: 100 an hour per IP.
 const guestBagLimiter = make({ shared: 'guest-bag', windowMs: 60 * 60 * 1000, limit: 100, skip: (req) => req.user || req.bag });
+// Guessing at discount codes: 20 wrong ones in 15 minutes from one address.
+const discountLimiter = make({ shared: 'discount-code', windowMs: 15 * 60 * 1000, limit: 20, skipSuccessfulRequests: true });
 // General flood guard on every API request; kept in memory (no database write per request).
 const apiLimiter = make({ windowMs: 60 * 1000, limit: 300 });
 // Contact form: 5 messages an hour from one address.
 const contactLimiter = make({ shared: 'contact', windowMs: 60 * 60 * 1000, limit: 5 });
-// Newsletter sign-ups always "succeed", so every request counts: 10 an hour per IP.
-const newsletterLimiter = make({ shared: 'newsletter', windowMs: 60 * 60 * 1000, limit: 10 });
+// Mailing-list sign-ups always "succeed", so every request counts: 30 an hour per
+// IP. Phones on one mobile network can share an address, so not lower than this.
+const newsletterLimiter = make({ shared: 'newsletter', windowMs: 60 * 60 * 1000, limit: 30 });
 
 module.exports = {
   authLimiter,
@@ -88,6 +91,7 @@ module.exports = {
   checkoutLimiter,
   guestCheckoutLimiter,
   guestBagLimiter,
+  discountLimiter,
   apiLimiter,
   contactLimiter,
   newsletterLimiter,

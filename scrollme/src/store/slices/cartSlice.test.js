@@ -1,4 +1,4 @@
-import reducer, { addToCart, resetCart } from './cartSlice';
+import reducer, { addDiscount, addToCart, removeDiscount, resetCart } from './cartSlice';
 
 const serverCart = {
   items: [{ productId: 'p1', name: 'Shirt', size: 'M', quantity: 2, price: 10, lineTotal: 20 }],
@@ -20,6 +20,21 @@ describe('cart slice', () => {
     const state = reducer(undefined, { type: addToCart.rejected.type, payload: 'Only 1 left in stock' });
     expect(state.status).toBe('failed');
     expect(state.error).toBe('Only 1 left in stock');
+  });
+
+  it('keeps the discount code, or why it takes nothing off, until it is removed', () => {
+    const summary = { ...serverCart.summary, discount: 2, total: 40 };
+    const added = reducer(undefined, {
+      type: addDiscount.fulfilled.type,
+      payload: { ...serverCart, summary, discountCode: 'GIS10-7K4M2Q' },
+    });
+    expect(added).toMatchObject({ discountCode: 'GIS10-7K4M2Q', discountProblem: null, summary: { discount: 2, total: 40 } });
+    const expired = { ...serverCart, discountCode: 'GIS10-7K4M2Q', discountProblem: 'That code has expired.' };
+    expect(reducer(added, { type: addToCart.fulfilled.type, payload: expired }).discountProblem).toBe('That code has expired.');
+    expect(reducer(added, { type: removeDiscount.fulfilled.type, payload: serverCart })).toMatchObject({
+      discountCode: null,
+      discountProblem: null,
+    });
   });
 
   it('clears on logout', () => {

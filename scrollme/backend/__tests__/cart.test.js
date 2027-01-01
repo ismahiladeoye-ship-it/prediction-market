@@ -36,7 +36,7 @@ describe('cart', () => {
     expect(res.status).toBe(200);
     expect(res.body.items[0]).toMatchObject({ price: 49.99, quantity: 2, lineTotal: 99.98, size: 'M' });
     // TAX_RATE=0.1, SHIPPING_STANDARD=20 in the test environment
-    expect(res.body.summary).toEqual({ subtotal: 99.98, tax: 10, shipping: 20, total: 129.98, currency: 'gbp' });
+    expect(res.body.summary).toEqual({ subtotal: 99.98, discount: 0, tax: 10, shipping: 20, total: 129.98, currency: 'gbp' });
     const stored = await Cart.findOne({}).lean();
     expect(stored.items[0].price).toBeUndefined();
   });
@@ -71,7 +71,7 @@ describe('cart', () => {
       await agent.post('/api/cart/add').send({ productId: product.id });
       const res = await agent.get('/api/cart?delivery=express');
       expect(res.body.deliveryMethod).toBe('standard');
-      expect(res.body.summary).toEqual({ subtotal: 24.99, tax: 0, shipping: 2.99, total: 27.98, currency: 'gbp' });
+      expect(res.body.summary).toEqual({ subtotal: 24.99, discount: 0, tax: 0, shipping: 2.99, total: 27.98, currency: 'gbp' });
       expect(res.body.deliveryOptions).toEqual([{ method: 'standard', label: 'Standard delivery (3-5 working days)', price: 2.99 }]);
       expect(res.body.freeShippingThreshold).toBe(50);
       expect(res.body.shipToCountries).toEqual(['GB']);
@@ -80,7 +80,7 @@ describe('cart', () => {
       const two = await agent.put('/api/cart/update').send({ productId: product.id, quantity: 2 });
       expect(two.body.summary.shipping).toBe(2.99);
       const three = await agent.put('/api/cart/update').send({ productId: product.id, quantity: 3 });
-      expect(three.body.summary).toEqual({ subtotal: 74.97, tax: 0, shipping: 0, total: 74.97, currency: 'gbp' });
+      expect(three.body.summary).toEqual({ subtotal: 74.97, discount: 0, tax: 0, shipping: 0, total: 74.97, currency: 'gbp' });
       expect(three.body.deliveryOptions[0].price).toBe(0);
     } finally {
       keys.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k])));
