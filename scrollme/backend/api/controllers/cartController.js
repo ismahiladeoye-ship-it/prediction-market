@@ -1,5 +1,5 @@
 const Product = require('../models/productModel');
-const { guestBagKey, findBag, newBag, saveBag, takeGuestBag } = require('../services/guests');
+const { guestBagKey, findBag, newBag, saveBag, takeGuestBag, markBag } = require('../services/guests');
 const { unitPriceCents, applyDiscount, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
 const { checkCode, bagDiscount } = require('../services/discounts');
 const { getConfig } = require('../config/env');
@@ -102,6 +102,7 @@ const buildCartView = async (cart, { deliveryMethod = 'standard', email } = {}) 
 
 const send = async (res, cart, status = 200, message, deliveryMethod) => {
   const { lines: _lines, codeUsed: _codeUsed, ...view } = await buildCartView(cart, { deliveryMethod, email: res.req.user?.email });
+  markBag(res.req, res, !res.req.user && Boolean(cart?.items.length || cart?.discountCode));
   // `guest` tells the storefront when it is no longer signed in.
   res.status(status).json({ ...(message ? { message } : {}), guest: !res.req.user, ...view });
 };

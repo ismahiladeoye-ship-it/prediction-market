@@ -10,6 +10,7 @@ import {
 } from '../../services/cart/cartService';
 import { getErrorMessage } from '../../api/client';
 import { trackStep } from '../../utils/analytics';
+import { hasBagCookie } from '../../utils/guestCookies';
 import { logOut } from './userSlice';
 import { clearWishlist } from './wishlistSlice';
 
@@ -35,6 +36,7 @@ const initialState = {
 // to load next time, so visitors without one make no request for it.
 const SAVED_BAG_KEY = 'gis-bag';
 export const hasSavedBag = () => {
+  if (hasBagCookie()) return true;
   try {
     return localStorage.getItem(SAVED_BAG_KEY) === 'yes';
   } catch {

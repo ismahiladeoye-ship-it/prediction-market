@@ -5,6 +5,7 @@ import { loadWishlist, toggleWishlist } from './slices/wishlistSlice';
 import { addToCartAPI, viewCartAPI } from '../services/cart/cartService';
 import { getMeAPI } from '../services/auth/authService';
 import { getProductByIdAPI } from '../services/products/productService';
+import { mergeWishlistAPI, saveGuestWishlistAPI } from '../services/wishlist/wishlistService';
 
 jest.mock('../services/cart/cartService');
 jest.mock('../services/auth/authService');
@@ -15,7 +16,15 @@ const bag = (quantity) => ({ items: quantity ? [{ productId: 'p1', size: '', qua
 const product = { _id: 'p1', name: 'Cap', price: 40, imageUrl: 'x', category: 'caps' };
 const user = { id: 'u1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', username: 'ada', roles: [] };
 
-beforeEach(() => localStorage.clear());
+const [id1, id2, id3] = ['a', 'b', 'c'].map((c) => c.repeat(24));
+const setCookie = (name, value) => {
+  document.cookie = `${name}=${value}`;
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  ['hasBag', 'savedItems'].forEach((name) => setCookie(name, '; Max-Age=0'));
+});
 
 describe('visitors without an account', () => {
   it('get the bag they left last time, and make no request for one they never had', async () => {
@@ -40,6 +49,37 @@ describe('visitors without an account', () => {
     viewCartAPI.mockClear();
     await makeStore().dispatch(restoreSession());
     expect(viewCartAPI).not.toHaveBeenCalled();
+  });
+
+  it("get their bag and wishlist back when the browser has cleared the page's storage", async () => {
+    setCookie('hasBag', 'yes');
+    setCookie('savedItems', `${id1}.${id2}.not-an-id`);
+    viewCartAPI.mockResolvedValue(bag(2));
+    getProductByIdAPI.mockImplementation(async (id) => {
+      if (id === id1) return { ...product, _id: id1 };
+      throw { response: { status: 404 } }; // no longer sold
+    });
+    const store = makeStore();
+    await store.dispatch(restoreSession());
+    expect(store.getState().cart.totalQuantity).toBe(2);
+    expect(store.getState().wishlist.items).toEqual([expect.objectContaining({ _id: id1, name: 'Cap' })]);
+    expect(getProductByIdAPI).toHaveBeenCalledTimes(2);
+
+    // Theirs at sign-in too, even before the list has loaded.
+    await makeStore().dispatch(startSession(user));
+    expect(mergeWishlistAPI).toHaveBeenCalledWith([id1, id2]);
+  });
+
+  it('have a wishlist from before the cookie kept as well, once', async () => {
+    const store = makeStore();
+    await store.dispatch(toggleWishlist({ ...product, _id: id3 }));
+    saveGuestWishlistAPI.mockClear();
+    await store.dispatch(restoreSession());
+    expect(saveGuestWishlistAPI).toHaveBeenCalledWith([id3]);
+    setCookie('savedItems', id3);
+    await store.dispatch(restoreSession());
+    expect(saveGuestWishlistAPI).toHaveBeenCalledTimes(1);
+    expect(getProductByIdAPI).not.toHaveBeenCalled();
   });
 
   it('keep their wishlist when the server says a session has ended', async () => {

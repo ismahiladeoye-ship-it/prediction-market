@@ -110,7 +110,12 @@ const Privacy = () => {
           <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in, for 7 days, renewed while you use the site.
         </li>
         <li>
-          <strong>guestBag</strong>: remembers your bag when you shop without an account, for 30 days after you last change it.
+          <strong>guestBag</strong> and <strong>hasBag</strong>: remember your bag when you shop without an account, for 30 days after you
+          last change it.
+        </li>
+        <li>
+          <strong>savedItems</strong>: remembers the products you save to your wishlist without an account, for 30 days after you last
+          change it.
         </li>
         <li>
           <strong>guestOrders</strong>: lets this device open orders you placed without an account, for 7 days.

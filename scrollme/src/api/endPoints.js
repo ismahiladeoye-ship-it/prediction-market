@@ -48,6 +48,7 @@ export const NEWSLETTER_ENDPOINTS = {
 export const WISHLIST_ENDPOINTS = {
   LIST: `${API_BASE_URL}/wishlist`,
   MERGE: `${API_BASE_URL}/wishlist/merge`,
+  GUEST: `${API_BASE_URL}/wishlist/guest`,
   ITEM: (productId) => `${API_BASE_URL}/wishlist/${productId}`,
 };
 

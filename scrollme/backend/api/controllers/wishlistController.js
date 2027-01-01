@@ -1,5 +1,6 @@
 const User = require('../models/userModel');
 const Product = require('../models/productModel');
+const { rememberSaved } = require('../services/guests');
 const { notFound } = require('../utils/httpError');
 const { toPublic } = require('./productController');
 
@@ -29,6 +30,12 @@ exports.removeFromWishlist = async (req, res) => {
   res.json(await view(req.user._id));
 };
 
+// Without an account the list stays in the browser: nothing is stored here.
+exports.saveGuestWishlist = (req, res) => {
+  rememberSaved(res, [...new Set(req.body.productIds)]);
+  res.status(204).end();
+};
+
 // Merges a guest's locally saved wishlist into the account after sign-in.
 exports.mergeWishlist = async (req, res) => {
   const ids = [...new Set(req.body.productIds)].slice(0, MAX_ITEMS);
@@ -39,6 +46,7 @@ exports.mergeWishlist = async (req, res) => {
     user.wishlist = user.wishlist.slice(-MAX_ITEMS);
     await user.save();
   }
+  rememberSaved(res, []);
   res.json(await view(req.user._id));
 };
 

@@ -38,6 +38,31 @@ describe('wishlist', () => {
     expect((await agent.post('/api/wishlist/merge').send({ productIds: ['bad'] })).status).toBe(400);
   });
 
+  it('keeps a guest list in a cookie their pages can read, until they sign in', async () => {
+    const savedBy = (res) => (res.headers['set-cookie'] || []).find((c) => c.startsWith('savedItems='));
+    const ids = Array.from({ length: 101 }, (_, i) => i.toString(16).padStart(24, '0'));
+    const keep = (agent, productIds) => agent.put('/api/wishlist/guest').send({ productIds });
+    const guest = request(ctx.app);
+
+    const two = await keep(guest, [ids[1], ids[2], ids[1]]);
+    expect(two.status).toBe(204);
+    expect(savedBy(two)).toMatch(new RegExp(`^savedItems=${ids[1]}.${ids[2]}; Max-Age=2592000; Path=/;`));
+    expect(savedBy(two)).not.toMatch(/HttpOnly/);
+    // The newest 100: a cookie holds about 4,000 characters.
+    const many = savedBy(await keep(guest, ids)).split(';')[0];
+    expect(many).not.toContain(ids[0]);
+    expect(many).toContain(ids[100]);
+    expect(many.length).toBeLessThan(3000);
+    expect(savedBy(await keep(guest, []))).toMatch(/^savedItems=; Path=\/; Expires=Thu, 01 Jan 1970/);
+    expect((await keep(guest, ['x; Path=/evil'])).status).toBe(400);
+
+    const product = await createProduct({ name: 'One' });
+    const { agent } = await signedInAgent(ctx.app);
+    const merged = await agent.post('/api/wishlist/merge').send({ productIds: [product.id] });
+    expect(merged.body.items.map((i) => i.name)).toEqual(['One']);
+    expect(savedBy(merged)).toMatch(/^savedItems=;/);
+  });
+
   it('rejects unknown products', async () => {
     const { agent } = await signedInAgent(ctx.app);
     expect((await agent.post('/api/wishlist').send({ productId: '507f1f77bcf86cd799439011' })).status).toBe(404);

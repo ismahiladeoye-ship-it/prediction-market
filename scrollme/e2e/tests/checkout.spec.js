@@ -51,6 +51,20 @@ test.describe('cart and checkout', () => {
     await expect(page.getByText('Please choose a size.')).toBeVisible();
   });
 
+  // Safari does this after a week without a visit. Cookies set by the server stay.
+  test("keeps a guest's bag and wishlist when the browser clears the page's storage @phone", async ({ page, request }) => {
+    const product = await findProduct(request, 'inStock=true&minPrice=60');
+    await addToBag(page, product);
+    const kept = page.waitForResponse('**/api/wishlist/guest');
+    await page.getByRole('button', { name: 'Add to wishlist' }).click();
+    await kept;
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Bag, 1 item' }).first()).toBeVisible();
+    await page.goto('/wishlist');
+    await expect(page.getByRole('heading', { name: product.name })).toBeVisible();
+  });
+
   test('buys without an account, and opens the order from the emailed link @phone', async ({ page, request, browser }) => {
     const product = await findProduct(request, 'inStock=true&minPrice=60');
     const email = `guest${Date.now()}@gmail.com`;
