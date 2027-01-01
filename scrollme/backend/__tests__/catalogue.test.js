@@ -1,4 +1,5 @@
 const request = require('supertest');
+const Product = require('../api/models/productModel');
 const { useTestApp, createProduct } = require('./helpers/setup');
 
 const ctx = useTestApp();
@@ -17,16 +18,63 @@ const seed = async () => {
   await createProduct({ name: 'Hidden Shirt', subcategory: 'shirts', price: 5, isActive: false });
 };
 
+// What a shopper can buy online comes before what they can't.
+describe('the order of the lists', () => {
+  const at = (day) => new Date(`2026-12-${day}`);
+  beforeEach(async () => {
+    await createProduct({ name: 'Older Trainers', brand: 'nike', price: 90, createdAt: at('01') });
+    await createProduct({ name: 'Newer Trainers', brand: 'nike', price: 120, createdAt: at('02') });
+    // Products from before contact-to-buy existed have no such field at all.
+    await Product.updateOne({ name: 'Newer Trainers' }, { $unset: { priceOnRequest: 1 } });
+    // Its photo is one the shop adds by name (src/shopPhotos.json).
+    await createProduct({ name: 'Apple iPhone 17 256GB – Black', brand: 'apple', price: 650, imageUrl: '', createdAt: at('03') });
+    await createProduct({ name: 'Uploaded Gallery', brand: 'nike', price: 30, imageUrl: '', images: ['https://example.com/a.webp'], createdAt: at('04') });
+    await createProduct({ name: 'Drawing Only', brand: 'nike', price: 60, imageUrl: '', createdAt: at('05') });
+    await createProduct({ name: 'Ask For Price', brand: 'nike', price: 10, priceOnRequest: true, createdAt: at('06') });
+    await createProduct({ name: 'Sold Out', brand: 'nike', price: 20, stock: 0, createdAt: at('07') });
+  });
+  const names = async (query = '') => (await request(ctx.app).get(`/api/product/list?limit=50${query}`)).body.products.map((p) => p.name);
+
+  it('puts items with a photo that can be bought first, then drawings, contact-only and sold-out items', async () => {
+    const order = ['Uploaded Gallery', 'Apple iPhone 17 256GB – Black', 'Newer Trainers', 'Older Trainers', 'Drawing Only', 'Ask For Price', 'Sold Out'];
+    expect(await names()).toEqual(order);
+    // The same in a category, a brand and a search.
+    expect(await names('&category=clothing')).toEqual(order);
+    expect(await names('&brand=nike')).toEqual(order.filter((name) => !name.startsWith('Apple')));
+    expect(await names('&q=trainers')).toEqual(['Newer Trainers', 'Older Trainers']);
+  });
+
+  it('keeps that order from page to page', async () => {
+    const pages = await Promise.all([1, 2, 3, 4].map((page) => request(ctx.app).get(`/api/product/list?limit=2&page=${page}`)));
+    expect(pages.flatMap((res) => res.body.products.map((p) => p.name))).toEqual(await names());
+  });
+
+  it('keeps a chosen order true for everything that can be bought, with or without a photo', async () => {
+    const buyable = ['Uploaded Gallery', 'Drawing Only', 'Older Trainers', 'Newer Trainers', 'Apple iPhone 17 256GB – Black'];
+    expect(await names('&sort=price_asc')).toEqual([...buyable, 'Ask For Price', 'Sold Out']);
+    expect(await names('&sort=price_desc')).toEqual([...buyable.reverse(), 'Ask For Price', 'Sold Out']);
+    expect(await names('&sort=name')).toEqual([
+      'Apple iPhone 17 256GB – Black',
+      'Drawing Only',
+      'Newer Trainers',
+      'Older Trainers',
+      'Uploaded Gallery',
+      'Ask For Price',
+      'Sold Out',
+    ]);
+  });
+});
+
 describe('product catalogue', () => {
   beforeEach(seed);
 
-  it('lists active products only, newest first, with pagination metadata', async () => {
+  it('lists active products only, newest first and sold out last, with pagination metadata', async () => {
     const res = await request(ctx.app).get('/api/product/list?limit=2');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ page: 1, limit: 2, totalProducts: 3, totalPages: 2 });
-    expect(res.body.products.map((p) => p.name)).toEqual(['Red Cotton Tshirt', 'White Linen Shirt']);
+    expect(res.body.products.map((p) => p.name)).toEqual(['Red Cotton Tshirt', 'Blue Denim Jeans']);
     const page2 = await request(ctx.app).get('/api/product/list?limit=2&page=2');
-    expect(page2.body.products.map((p) => p.name)).toEqual(['Blue Denim Jeans']);
+    expect(page2.body.products.map((p) => p.name)).toEqual(['White Linen Shirt']);
   });
 
   it('caps the page size and how deep pages go', async () => {
@@ -60,14 +108,10 @@ describe('product catalogue', () => {
     expect((await request(ctx.app).get('/api/product/list?inStock=true')).body.totalProducts).toBe(2);
   });
 
-  it('keeps price-on-request items out of price ranges and last when sorting by price', async () => {
+  it('keeps price-on-request items out of price ranges', async () => {
     await createProduct({ name: 'Ask For Price', category: 'clothing', price: 0, priceOnRequest: true });
     const range = await request(ctx.app).get('/api/product/list?minPrice=0&maxPrice=50');
     expect(range.body.products.map((p) => p.name)).not.toContain('Ask For Price');
-    for (const sort of ['price_asc', 'price_desc']) {
-      const list = (await request(ctx.app).get(`/api/product/list?sort=${sort}`)).body.products;
-      expect(list[list.length - 1]).toMatchObject({ name: 'Ask For Price', priceOnRequest: true });
-    }
   });
 
   it('lists products with an owner tag (the Premium page), in any letter case', async () => {
@@ -80,11 +124,11 @@ describe('product catalogue', () => {
     expect((await request(ctx.app).get('/api/product/list?tag=pre.*')).status).toBe(400);
   });
 
-  it('sorts by price and rating', async () => {
+  it('sorts by price and rating, keeping the sold-out shirt (£35) last', async () => {
     const asc = await request(ctx.app).get('/api/product/list?sort=price_asc');
-    expect(asc.body.products.map((p) => p.price)).toEqual([15, 35, 60]);
+    expect(asc.body.products.map((p) => p.price)).toEqual([15, 60, 35]);
     const desc = await request(ctx.app).get('/api/product/list?sort=price_desc');
-    expect(desc.body.products.map((p) => p.price)).toEqual([60, 35, 15]);
+    expect(desc.body.products.map((p) => p.price)).toEqual([60, 15, 35]);
     const rating = await request(ctx.app).get('/api/product/list?sort=rating');
     expect(rating.body.products[0].name).toBe('Blue Denim Jeans');
     expect((await request(ctx.app).get('/api/product/list?sort=bogus')).status).toBe(400);
