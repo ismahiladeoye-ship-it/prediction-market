@@ -15,7 +15,7 @@ const DEFAULT_OFFER = {
   maxOff: null,
   days: 30,
   productIds: [
-    '6b29e30c833161d07d53cd62', // ASICS Gel-Kayano 14 – Black/Silver
+    '6b29e30c833161d07d53cd6a', // Saucony ProGrid Omni 9 – Grey/Silver
     '6b2a05799b4c5444885dc311', // Saucony Ride Millennium – Black/Silver
     '6b345e2b6c4b8f0ee6adb235', // Saucony Ride Millennium – Cream/Pink
     '6b345e2b6c4b8f0ee6adb236', // Saucony Ride Millennium – Brown/Silver
