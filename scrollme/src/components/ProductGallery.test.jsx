@@ -1,4 +1,4 @@
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import ProductGallery from './ProductGallery';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { listCategoriesAPI, listProductsAPI } from '../services/products/productService';
@@ -53,6 +53,24 @@ describe('ProductGallery', () => {
     expect(screen.queryByText(/in stock/i)).not.toBeInTheDocument();
   });
 
+  it('puts the filters behind one button on phones, which says how many are in use', async () => {
+    listProductsAPI.mockResolvedValue({ products: [product('1')], totalPages: 1, totalProducts: 1 });
+    renderWithProviders(<ProductGallery />, { route: '/products?q=shirt&department=men&sort=price_asc' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter & sort (2)' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter & sort' });
+    expect(within(panel).getByLabelText('Department')).toHaveValue('men');
+    fireEvent.click(within(panel).getByLabelText('Hide sold out'));
+    await waitFor(() => expect(listProductsAPI).toHaveBeenLastCalledWith(expect.objectContaining({ inStock: 'true', department: 'men' })));
+    // Clear takes the choices off and keeps the search.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Clear' }));
+    await waitFor(() =>
+      expect(listProductsAPI).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'shirt', department: '', sort: 'newest', inStock: '' }))
+    );
+    fireEvent.click(within(panel).getByRole('button', { name: 'Show products' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Filter & sort' })).toBeInTheDocument();
+  });
+
   it('lists a tag (the Premium page) and shows ? for contact-us items', async () => {
     listProductsAPI.mockResolvedValue({
       products: [product('p1', { name: 'Goyard Backpack', price: 0, priceOnRequest: true })],
@@ -64,7 +82,8 @@ describe('ProductGallery', () => {
     expect(screen.getByLabelText('Price: contact us')).toHaveTextContent('Contact only');
     expect(screen.queryByText(/£0/)).not.toBeInTheDocument();
     expect(listProductsAPI).toHaveBeenCalledWith(expect.objectContaining({ tag: 'premium' }));
-    expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Filters')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Filter/ })).not.toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {
@@ -99,10 +118,11 @@ describe('ProductGallery', () => {
       expect.objectContaining({ department: 'men', category: 'clothing', subcategory: 'shirts' })
     );
     expect(screen.queryByLabelText('Department')).not.toBeInTheDocument();
-    const select = screen.getByLabelText('Subcategory');
-    expect(select).toHaveValue('shirts');
-    expect(screen.getByRole('option', { name: 'Shirts' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /\(\d+\)/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter & sort (1)' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter & sort' });
+    expect(within(panel).getByLabelText('Subcategory')).toHaveValue('shirts');
+    expect(within(panel).getByRole('option', { name: 'Shirts' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('option', { name: /\(\d+\)/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/\d+ products/)).not.toBeInTheDocument();
   });
 });
