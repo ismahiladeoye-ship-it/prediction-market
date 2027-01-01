@@ -46,6 +46,7 @@ describe('CookieNotice with Google Analytics switched on', () => {
   it('loads nothing from Google until Accept, then loads it once', () => {
     renderWithProviders(<CookieNotice />);
     expect(gaScripts()).toHaveLength(0);
+    expect(screen.getByText(/^We use cookies to improve our site\.$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'REJECT' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/privacy#cookies');
     fireEvent.click(screen.getByRole('button', { name: 'ACCEPT' }));
@@ -122,7 +123,7 @@ describe('CookieNotice with visits counted by Cloudflare', () => {
     process.env.REACT_APP_GA_ID = 'G-TEST1234';
     renderWithProviders(<CookieNotice />);
     expect(
-      screen.getByText(/We count visits without cookies and, with your OK, use Google Analytics .* Reject turns both off\./)
+      screen.getByText(/We use cookies to improve our site, and count visits without them\. Reject turns both off\./)
     ).toBeInTheDocument();
   });
 

@@ -65,9 +65,9 @@ const Actions = styled.div`
 
 const noticeText = () => {
   if (!countingEnabled()) return 'We only use the cookies our website needs to work. No tracking or adverts.';
-  if (!visitCountEnabled()) return 'We use cookies to run the shop and, with your OK, Google Analytics to see how people use it.';
+  if (!visitCountEnabled()) return 'We use cookies to improve our site.';
   if (!analyticsEnabled()) return 'We use cookies to run the shop and count visits without them. Reject turns the counting off.';
-  return 'We count visits without cookies and, with your OK, use Google Analytics to see how people use the shop. Reject turns both off.';
+  return 'We use cookies to improve our site, and count visits without them. Reject turns both off.';
 };
 
 const dismissedSimple = () => {
