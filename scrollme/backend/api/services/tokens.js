@@ -53,6 +53,15 @@ const verifyRefreshToken = (token) => verifyTyped(token, getConfig().REFRESH_TOK
 // Anything signed that is not a session gets its own key, so it can never pass as one.
 const derivedKey = (purpose) => crypto.createHash('sha256').update(`${purpose}:${getConfig().JWT_SECRET}`).digest('hex');
 const pendingKey = () => derivedKey('mfa-pending');
+
+// The key in a private link we email. It proves the link came from us, and is
+// worked out from the id in the link, so nothing extra is stored.
+const linkKey = (purpose, id) => crypto.createHmac('sha256', derivedKey(purpose)).update(String(id)).digest('base64url');
+const isLinkKey = (purpose, id, key) => {
+  const given = Buffer.from(String(key || ''));
+  const expected = Buffer.from(linkKey(purpose, id));
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+};
 const verifyMfaPendingToken = (token) => verifyTyped(token, pendingKey(), 'mfa-pending');
 
 const setMfaPendingCookie = (res, user) => {
@@ -83,6 +92,8 @@ module.exports = {
   MFA_PENDING_COOKIE,
   baseCookie,
   derivedKey,
+  linkKey,
+  isLinkKey,
   signTyped,
   verifyTyped,
   verifyMfaPendingToken,

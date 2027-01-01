@@ -36,6 +36,11 @@ const Terms = () => {
           If we have made an obvious mistake with a price, we&apos;ll contact you before sending your order and you can choose to continue
           at the correct price or cancel for a full refund.
         </li>
+        <li>
+          A discount code for joining our mailing list takes money off the items shown with the offer. Each person can use one code, once,
+          until its last day. It takes off no more than any limit shown with the offer, can&apos;t be used with another code and has no cash
+          value. If you return an item, we refund what you paid for it after the discount.
+        </li>
       </ul>
 
       <h2>5. Your order</h2>

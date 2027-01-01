@@ -25,7 +25,7 @@ import {
 } from '@chakra-ui/react';
 import { HiOutlineAdjustmentsHorizontal } from 'react-icons/hi2';
 
-const Title = styled.h1`
+export const Title = styled.h1`
   font-family: var(--font-display);
   font-weight: 400;
   text-transform: uppercase;
@@ -36,7 +36,7 @@ const Title = styled.h1`
   word-break: break-word;
 `;
 
-const Intro = styled.p`
+export const Intro = styled.p`
   max-width: 640px;
   margin: 0 auto;
   padding: 0 16px 8px;
@@ -95,7 +95,7 @@ const Chips = styled.nav`
   }
 `;
 
-const Grid = styled.div`
+export const Grid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px 12px;

@@ -117,6 +117,14 @@ const size = z.string().trim().max(20).default('');
 const cartAdd = z.object({ productId: objectId, quantity: quantity.default(1), size });
 const cartUpdate = z.object({ productId: objectId, quantity, size });
 const cartRemove = z.object({ productId: objectId, size });
+// Typed by hand, so spaces and small letters are fine.
+const discountCode = z.object({
+  code: z
+    .string()
+    .max(60, 'That code is too long')
+    .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+    .refine((v) => v.length > 0, 'Enter your code'),
+});
 
 const UK_POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i;
 
@@ -262,6 +270,18 @@ const businessDetails = z
       })
       .strict()
       .default({}),
+  })
+  .strict();
+
+// Admin → Mailing list: money off chosen products for signing up.
+const mailingListOffer = z
+  .object({
+    on: z.boolean(),
+    percent: z.coerce.number().int('Use a whole number').min(1, 'At least 1%').max(50, 'At most 50%'),
+    // null = no limit
+    maxOff: z.union([z.null(), z.coerce.number().min(1, 'At least £1').max(1000, 'At most £1,000')]),
+    days: z.coerce.number().int('Use a whole number').min(1, 'At least 1 day').max(365, 'At most 365 days'),
+    productIds: z.array(objectId).min(1, 'Choose at least one product').max(20, 'Choose at most 20 products'),
   })
   .strict();
 
@@ -462,6 +482,7 @@ module.exports = {
   cartAdd,
   cartUpdate,
   cartRemove,
+  discountCode,
   checkout,
   paymentMethod,
   resumePayment,
@@ -470,6 +491,7 @@ module.exports = {
   orderStatusUpdate,
   homeContent,
   businessDetails,
+  mailingListOffer,
   contactMessage,
   messageStatus,
   messageReply,

@@ -1,5 +1,5 @@
 import client from '../../api/client';
-import { ADMIN_ENDPOINTS } from '../../api/endPoints';
+import { ADMIN_ENDPOINTS, NEWSLETTER_ENDPOINTS } from '../../api/endPoints';
 import { shrinkPhoto } from '../../utils/shrinkPhoto';
 
 const clean = (params) => Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -46,5 +46,10 @@ export const updateMessageAPI = async (messageId, status) => (await client.patch
 // Emails the answer to the customer; the server replies once it has gone.
 export const replyToMessageAPI = async (messageId, text) =>
   (await client.post(ADMIN_ENDPOINTS.MESSAGE_REPLIES(messageId), { text }, { timeout: 60000 })).data;
+// Money off for joining the mailing list: { offer, used: { orders, off } }.
+export const getOfferAPI = async () => (await client.get(ADMIN_ENDPOINTS.OFFER)).data;
+export const saveOfferAPI = async (offer) => (await client.put(ADMIN_ENDPOINTS.OFFER, offer)).data;
+// The people on the list, newest first, up to 500 at a time.
+export const listSubscribersAPI = async (params) => (await client.get(NEWSLETTER_ENDPOINTS.LIST, { params: clean(params) })).data;
 // month: "YYYY-MM" (UK time).
 export const getOrderBookAPI = async (month) => (await client.get(ADMIN_ENDPOINTS.ORDER_BOOK, { params: clean({ month }) })).data;

@@ -112,6 +112,19 @@ describe('Google Analytics', () => {
     expect(JSON.stringify(window.dataLayer.map((e) => Array.from(e)))).not.toMatch(/sam@|Taylor|Example Street|07700/);
   });
 
+  it('takes a discount off the value of an order', () => {
+    analytics.acceptAnalytics();
+    analytics.trackPurchase({ ...order, orderNumber: 'GIS-DIS-1', summary: { ...order.summary, discount: 10, total: 183.19 } });
+    expect(sent()[0][2]).toMatchObject({ value: 180.2, shipping: 2.99 });
+  });
+
+  it('never counts the unsubscribe page, whose address has a private key in it', () => {
+    window.history.pushState({}, '', '/unsubscribe?id=1&key=secret');
+    analytics.acceptAnalytics();
+    expect(window.dataLayer).toBeUndefined();
+    expect(off()).toBe(true);
+  });
+
   it('leaves out the price of contact-to-buy items', () => {
     analytics.acceptAnalytics();
     analytics.trackStep('view_item', [{ ...shoe, priceOnRequest: true }]);
@@ -220,10 +233,12 @@ describe('Cloudflare visit count', () => {
     expect(wouldSend()).toBe(false);
   });
 
-  it('never counts the staff pages', () => {
-    window.history.pushState({}, '', '/admin/orders');
-    analytics.countVisits(false);
-    expect(scripts()).toHaveLength(0);
+  it('never counts the staff pages, or the unsubscribe page', () => {
+    for (const path of ['/admin/orders', '/unsubscribe?id=1&key=secret']) {
+      window.history.pushState({}, '', path);
+      analytics.countVisits(false);
+      expect(scripts()).toHaveLength(0);
+    }
     window.history.pushState({}, '', '/');
     analytics.countVisits(false);
     cloudflareStarts();

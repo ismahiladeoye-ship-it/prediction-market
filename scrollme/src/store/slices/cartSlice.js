@@ -1,5 +1,13 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { addToCartAPI, viewCartAPI, updateCartItemAPI, deleteCartItemAPI, clearCartAPI } from '../../services/cart/cartService';
+import {
+  addDiscountAPI,
+  addToCartAPI,
+  clearCartAPI,
+  deleteCartItemAPI,
+  removeDiscountAPI,
+  updateCartItemAPI,
+  viewCartAPI,
+} from '../../services/cart/cartService';
 import { getErrorMessage } from '../../api/client';
 import { trackStep } from '../../utils/analytics';
 import { logOut } from './userSlice';
@@ -10,7 +18,10 @@ import { clearWishlist } from './wishlistSlice';
 const initialState = {
   items: [],
   totalQuantity: 0,
-  summary: { subtotal: 0, tax: 0, shipping: 0, total: 0 },
+  summary: { subtotal: 0, discount: 0, tax: 0, shipping: 0, total: 0 },
+  discountCode: null,
+  discountPercent: null, // what the code takes off select items
+  discountProblem: null, // or why it can't be used
   deliveryOptions: [],
   deliveryMethod: 'standard',
   shipToCountries: [],
@@ -20,8 +31,8 @@ const initialState = {
   error: null,
 };
 
-// Remembers on this device that there is a bag to load next time, so visitors
-// without one make no request for it.
+// Remembers on this device that there is a bag (or a discount code waiting for one)
+// to load next time, so visitors without one make no request for it.
 const SAVED_BAG_KEY = 'gis-bag';
 export const hasSavedBag = () => {
   try {
@@ -32,7 +43,7 @@ export const hasSavedBag = () => {
 };
 const rememberBag = (cart) => {
   try {
-    if (cart.items?.length || cart.issues?.length) localStorage.setItem(SAVED_BAG_KEY, 'yes');
+    if (cart.items?.length || cart.issues?.length || cart.discountCode) localStorage.setItem(SAVED_BAG_KEY, 'yes');
     else localStorage.removeItem(SAVED_BAG_KEY);
   } catch {
     // Private browsing can block storage: the bag then loads when it is opened.
@@ -78,11 +89,17 @@ export const updateCartItem = thunk('cart/updateCartItem', ({ productId, quantit
 );
 export const deleteCartItem = thunk('cart/deleteCartItem', (arg) => deleteCartItemAPI(typeof arg === 'string' ? { productId: arg } : arg));
 export const clearCart = thunk('cart/clearCart', () => clearCartAPI());
+// { code, delivery } and { delivery }: the delivery method being looked at.
+export const addDiscount = thunk('cart/addDiscount', addDiscountAPI);
+export const removeDiscount = thunk('cart/removeDiscount', removeDiscountAPI);
 
 const applyCart = (state, cart) => {
   state.items = cart.items || [];
   state.totalQuantity = cart.totalQuantity || 0;
   state.summary = cart.summary || initialState.summary;
+  state.discountCode = cart.discountCode || null;
+  state.discountPercent = cart.discountPercent || null;
+  state.discountProblem = cart.discountProblem || null;
   state.deliveryOptions = cart.deliveryOptions || [];
   state.deliveryMethod = cart.deliveryMethod || 'standard';
   state.shipToCountries = cart.shipToCountries || [];
@@ -99,7 +116,7 @@ const cartSlice = createSlice({
     resetCart: () => initialState,
   },
   extraReducers: (builder) => {
-    for (const t of [viewCart, addToCart, updateCartItem, deleteCartItem, clearCart]) {
+    for (const t of [viewCart, addToCart, updateCartItem, deleteCartItem, clearCart, addDiscount, removeDiscount]) {
       builder
         .addCase(t.pending, (state) => {
           state.status = 'loading';

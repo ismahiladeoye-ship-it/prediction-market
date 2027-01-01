@@ -1,6 +1,7 @@
 const Product = require('../models/productModel');
 const { guestBagKey, findBag, newBag, saveBag, takeGuestBag } = require('../services/guests');
-const { unitPriceCents, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
+const { unitPriceCents, applyDiscount, computeTotals, totalsToJSON, deliveryOptions, deliveryMethods } = require('../services/pricing');
+const { checkCode, bagDiscount } = require('../services/discounts');
 const { getConfig } = require('../config/env');
 const { fromCents } = require('../utils/money');
 const { badRequest, notFound, conflict } = require('../utils/httpError');
@@ -25,12 +26,13 @@ const checkSize = (product, size) => {
 
 // Joins the stored cart with live product data. Prices always come from the
 // product document, never from the client or from what was stored earlier.
-const buildCartView = async (cart, deliveryMethod = 'standard') => {
+// `email` is the shopper's, when known: each person can use one discount code.
+const buildCartView = async (cart, { deliveryMethod = 'standard', email } = {}) => {
   const items = cart?.items || [];
   const products = await Product.find({ _id: { $in: items.map((i) => i.productId) } }).lean();
   const byId = new Map(products.map((p) => [p._id.toString(), p]));
 
-  const lines = [];
+  const fullPrice = [];
   const issues = [];
   for (const item of items) {
     const product = byId.get(item.productId.toString());
@@ -70,51 +72,65 @@ const buildCartView = async (cart, deliveryMethod = 'standard') => {
       // Bags saved before the limit was lowered.
       issues.push({ productId: product._id, size: line.size, message: `You can buy at most ${MAX_PER_ITEM} of ${product.name}. Please choose fewer.` });
     }
-    lines.push(line);
+    fullPrice.push(line);
   }
+  const { discount, problem } = await bagDiscount(cart, email);
+  const discounted = applyDiscount(fullPrice, discount);
+  const takesOff = discounted.some((l) => l.discountCents > 0);
+  const lines = problem ? fullPrice : discounted;
   const totals = computeTotals(lines, deliveryMethod);
   return {
-    items: lines.map(({ unitPriceCents: _u, ...rest }) => rest),
+    items: lines.map(({ unitPriceCents: _u, discountCents = 0, ...rest }) => ({ ...rest, discount: fromCents(discountCents) })),
     totalQuantity: lines.reduce((n, l) => n + l.quantity, 0),
     summary: totalsToJSON(totals),
+    // A code that no longer works is only mentioned, and only stops an order, when it
+    // would have taken something off.
+    discountCode: discount && (takesOff || !problem) ? discount.code : null,
+    discountPercent: discount && !problem ? discount.percent : null,
+    discountProblem: (takesOff && problem) || null,
     deliveryMethod,
     deliveryOptions: deliveryOptions(totals.subtotalCents),
     // Order value from which standard delivery is free (null when there is none).
     freeShippingThreshold: getConfig().FREE_SHIPPING_THRESHOLD || null,
     shipToCountries: getConfig().shipToCountries,
     issues,
-    lines, // internal, removed before sending
+    // Internal, removed before sending.
+    lines,
+    codeUsed: takesOff && !problem ? discount.code : undefined,
   };
 };
 
 const send = async (res, cart, status = 200, message, deliveryMethod) => {
-  const { lines: _lines, ...view } = await buildCartView(cart, deliveryMethod);
+  const { lines: _lines, codeUsed: _codeUsed, ...view } = await buildCartView(cart, { deliveryMethod, email: res.req.user?.email });
   // `guest` tells the storefront when it is no longer signed in.
   res.status(status).json({ ...(message ? { message } : {}), guest: !res.req.user, ...view });
 };
 
 // Finds the shopper's bag (req.bag, null when there is none yet): the account's
-// or, without an account, this browser's. Items added before signing in move
-// into the account's bag; the same item in both keeps the larger quantity.
+// or, without an account, this browser's. Items and a discount code added before
+// signing in move into the account's bag; the same item in both keeps the larger
+// quantity.
 exports.loadBag = async (req, res, next) => {
   req.bag = await findBag({ userId: req.user?._id, guestKey: guestBagKey(req) });
-  const moving = req.user ? await takeGuestBag(req, res) : [];
-  if (moving.length) {
+  const moving = req.user ? await takeGuestBag(req, res) : null;
+  if (moving?.items.length || moving?.discountCode) {
     const cart = req.bag || newBag(req);
-    for (const { productId, size, quantity } of moving) {
+    for (const { productId, size, quantity } of moving.items) {
       const existing = cart.items.find((i) => sameLine(i, productId, size));
       if (existing) existing.quantity = Math.max(existing.quantity, quantity);
       else if (cart.items.length < MAX_CART_LINES) cart.items.push({ productId, size, quantity });
     }
+    if (moving.discountCode) cart.discountCode = moving.discountCode;
     await saveBag(req, res, cart);
     req.bag = cart;
   }
   next();
 };
 
+const chosenDelivery = (req) => (req.query.delivery === 'express' && deliveryMethods().includes('express') ? 'express' : 'standard');
+
 exports.viewCart = async (req, res) => {
-  const delivery = req.query.delivery === 'express' && deliveryMethods().includes('express') ? 'express' : 'standard';
-  await send(res, req.bag, 200, undefined, delivery);
+  await send(res, req.bag, 200, undefined, chosenDelivery(req));
 };
 
 // Add item to cart
@@ -171,7 +187,27 @@ exports.clearCart = async (req, res) => {
     req.bag.items = [];
     await saveBag(req, res, req.bag);
   }
-  await send(res, null, 200, 'Cart cleared');
+  await send(res, req.bag, 200, 'Cart cleared');
+};
+
+// Put a discount code on the bag.
+exports.addDiscount = async (req, res) => {
+  const { code } = req.body;
+  const cart = req.bag;
+  if (!cart?.items.length) throw badRequest('Your bag is empty');
+  const { problem } = await checkCode(code, { userId: cart.userId, guestKey: cart.key, email: req.user?.email });
+  if (problem) throw badRequest(problem, [{ field: 'code', message: problem }]);
+  cart.discountCode = code;
+  await saveBag(req, res, cart);
+  await send(res, cart, 200, 'Discount added', chosenDelivery(req));
+};
+
+exports.removeDiscount = async (req, res) => {
+  if (req.bag?.discountCode) {
+    req.bag.discountCode = undefined;
+    await saveBag(req, res, req.bag);
+  }
+  await send(res, req.bag, 200, 'Discount removed', chosenDelivery(req));
 };
 
 exports.buildCartView = buildCartView;

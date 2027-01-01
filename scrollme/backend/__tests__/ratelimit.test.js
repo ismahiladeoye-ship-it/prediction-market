@@ -2,7 +2,7 @@ const request = require('supertest');
 const mailer = require('../api/services/mailer');
 const { Counter, MongoStore } = require('../api/middleware/rateLimitStore');
 const { resetConfig } = require('../api/config/env');
-const { useTestApp, createUser, createProduct, signedInAgent, STRONG_PASSWORD } = require('./helpers/setup');
+const { useTestApp, createUser, createProduct, createOfferProduct, signedInAgent, STRONG_PASSWORD } = require('./helpers/setup');
 
 const ctx = useTestApp();
 
@@ -119,11 +119,40 @@ describe('emails to unconfirmed addresses', () => {
     expect(mailSpy).toHaveBeenCalledTimes(30);
   });
 
-  it('newsletter sign-ups count every request: 10 an hour per IP', async () => {
-    for (let i = 0; i < 10; i += 1) {
+  it('mailing-list sign-ups count every request: 30 an hour per IP', async () => {
+    for (let i = 0; i < 30; i += 1) {
       expect((await fromIp(request(ctx.app).post('/api/newsletter'), 40).send({ email: `fan${i}@example.com` })).status).toBe(200);
     }
-    expect((await fromIp(request(ctx.app).post('/api/newsletter'), 40).send({ email: 'fan10@example.com' })).status).toBe(429);
+    expect((await fromIp(request(ctx.app).post('/api/newsletter'), 40).send({ email: 'fan30@example.com' })).status).toBe(429);
+  });
+
+  it('codes are emailed once a day to one address, and 50 times a day in all; everyone still gets one', async () => {
+    const { CODE_EMAILS_PER_DAY } = require('../api/services/mailingList');
+    expect(CODE_EMAILS_PER_DAY).toBe(50);
+    await createOfferProduct();
+    const join = async (email, ip) => (await fromIp(request(ctx.app).post('/api/newsletter'), ip).send({ email })).body.discount;
+    expect((await join('fan@example.com', 41)).emailed).toBe(true);
+    const again = await join('fan@example.com', 42);
+    expect(again.emailed).toBe(false);
+    expect(again.code).toMatch(/^GIS10-/);
+    const answers = await Promise.all(Array.from({ length: 52 }, (_, i) => join(`fan${i}@example.com`, 50 + Math.floor(i / 20))));
+    expect(answers.filter((d) => d.emailed)).toHaveLength(49);
+    expect(new Set(answers.map((d) => d.code)).size).toBe(52);
+    await settle();
+    expect(mailSpy).toHaveBeenCalledTimes(50);
+  });
+
+  it('wrong discount codes are limited to 20 in 15 minutes per IP; a right one never counts', async () => {
+    const product = await createOfferProduct();
+    const agent = request.agent(ctx.app);
+    await fromIp(agent.post('/api/cart/add'), 60).send({ productId: product.id });
+    const code = (await fromIp(agent.post('/api/newsletter'), 60).send({ email: 'fan@example.com' })).body.discount.code;
+    const use = (value) => fromIp(agent.post('/api/cart/discount'), 60).send({ code: value });
+    for (let i = 0; i < 19; i += 1) expect((await use(`GUESS${i}`)).status).toBe(400);
+    expect((await use(code)).status).toBe(200);
+    await settle(); // the count goes back down once the response has gone
+    expect((await use('GUESS19')).status).toBe(400);
+    expect((await use(code)).status).toBe(429);
   });
 });
 

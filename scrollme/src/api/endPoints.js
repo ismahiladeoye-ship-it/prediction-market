@@ -35,6 +35,14 @@ export const CART_ENDPOINTS = {
   UPDATE_CART_ITEM: `${API_BASE_URL}/cart/update`,
   DELETE_CART_ITEM: `${API_BASE_URL}/cart/delete`,
   CLEAR_CART: `${API_BASE_URL}/cart/clear`,
+  DISCOUNT: `${API_BASE_URL}/cart/discount`,
+};
+
+export const NEWSLETTER_ENDPOINTS = {
+  SUBSCRIBE: `${API_BASE_URL}/newsletter`,
+  UNSUBSCRIBE: `${API_BASE_URL}/newsletter/unsubscribe`,
+  // Admins only.
+  LIST: `${API_BASE_URL}/newsletter`,
 };
 
 export const WISHLIST_ENDPOINTS = {
@@ -67,6 +75,7 @@ export const ADMIN_ENDPOINTS = {
   MESSAGES: `${API_BASE_URL}/admin/messages`,
   MESSAGE: (messageId) => `${API_BASE_URL}/admin/messages/${messageId}`,
   MESSAGE_REPLIES: (messageId) => `${API_BASE_URL}/admin/messages/${messageId}/replies`,
+  OFFER: `${API_BASE_URL}/admin/offer`,
 };
 
 export const SITE_ENDPOINTS = {

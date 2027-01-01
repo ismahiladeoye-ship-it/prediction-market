@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
-const { login, chooseSize, ADMIN, NEW_ADMIN, totpCode, findProduct, fillAddress } = require('./helpers');
+const { login, chooseSize, ADMIN, NEW_ADMIN, totpCode, findProduct, createProduct, fillAddress } = require('./helpers');
 
 // Real JPEGs, made with the API's own image library.
 const sharp = require(path.resolve(__dirname, '../../backend/node_modules/sharp'));
@@ -166,6 +166,44 @@ test.describe('administration', () => {
     await expect(other).not.toHaveURL(/\/login$/);
     await other.goto('/admin/security');
     await expect(other.getByText('Recovery codes left: 9')).toBeVisible();
+  });
+
+  test('admin chooses what the mailing-list offer is on, and switches it off and on', async ({ page, browser }) => {
+    await login(page, ADMIN);
+    const name = `Offer trainers ${Date.now()}`;
+    await createProduct(page.request, { name, price: 80 });
+    await page.goto('/admin/mailing-list');
+    const percent = page.getByLabel('Percent off');
+    // The box itself is hidden behind the switch, so press its label.
+    const flip = (from) => page.getByText(`The offer is ${from}`).click();
+    const save = async () => {
+      const saved = page.waitForResponse((r) => r.url().endsWith('/api/admin/offer') && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: 'Save offer' }).click();
+      expect((await saved).status()).toBe(200);
+    };
+    // A new visitor each time: browsers keep the shop's details for a few minutes.
+    const shopperSees = async (heading, items) => {
+      const shopper = await browser.newPage();
+      await shopper.goto('/offer');
+      await expect(shopper.getByRole('contentinfo').getByRole('heading', { name: heading })).toBeVisible();
+      await expect(shopper.getByRole('main').getByRole('link', { name, exact: true })).toHaveCount(items);
+      await shopper.close();
+    };
+
+    await page.getByLabel('Add an item').fill(name);
+    await page.getByRole('button', { name: `Add ${name}` }).click();
+    await expect(page.getByText('£80.00, or £72.00 with a code')).toBeVisible();
+    await percent.fill('15');
+    await expect(page.getByText('£80.00, or £68.00 with a code')).toBeVisible();
+    await save();
+    await shopperSees('Sign up for 15% off select items', 2); // the photo and the name
+    await flip('on');
+    await save();
+    await shopperSees('Sign up for new drops and restocks', 0);
+    await flip('off');
+    await percent.fill('10');
+    await save();
+    await shopperSees('Sign up for 10% off select items', 2);
   });
 
   test('admin sets the home page cover images from their own photos', async ({ page, browser }) => {

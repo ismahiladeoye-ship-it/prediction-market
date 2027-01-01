@@ -16,22 +16,44 @@ const shippingCents = (subtotalCents, deliveryMethod = 'standard') => {
   return toCents(deliveryMethod === 'express' ? config.SHIPPING_EXPRESS : config.SHIPPING_STANDARD);
 };
 
-// lines: [{ unitPriceCents, quantity }]
+// Gives each line its share of what a code ({ percent, maxOffCents, productIds })
+// takes off: nothing for a product the code doesn't cover. Rounding the running
+// total keeps the sum right to the penny.
+const applyDiscount = (lines, discount) => {
+  const covered = (l) => (discount?.productIds.has(String(l.productId)) ? l.unitPriceCents * l.quantity : 0);
+  const coveredCents = lines.reduce((sum, l) => sum + covered(l), 0);
+  if (!coveredCents) return lines.map((l) => ({ ...l, discountCents: 0 }));
+  const offCents = Math.min(Math.round((coveredCents * discount.percent) / 100), discount.maxOffCents ?? Infinity);
+  let priced = 0;
+  let given = 0;
+  return lines.map((l) => {
+    priced += covered(l);
+    const discountCents = Math.round((offCents * priced) / coveredCents) - given;
+    given += discountCents;
+    return { ...l, discountCents };
+  });
+};
+
+// lines: [{ unitPriceCents, quantity, discountCents }]. Free delivery goes by the
+// price before the discount, so using a code never adds a delivery charge.
 const computeTotals = (lines, deliveryMethod = 'standard') => {
   const config = getConfig();
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
-  const taxCents = Math.round(subtotalCents * config.TAX_RATE);
+  const discountCents = lines.reduce((sum, l) => sum + (l.discountCents || 0), 0);
+  const taxCents = Math.round((subtotalCents - discountCents) * config.TAX_RATE);
   const ship = shippingCents(subtotalCents, deliveryMethod);
   return {
     subtotalCents,
+    discountCents,
     taxCents,
     shippingCents: ship,
-    totalCents: subtotalCents + taxCents + ship,
+    totalCents: subtotalCents - discountCents + taxCents + ship,
   };
 };
 
 const totalsToJSON = (totals) => ({
   subtotal: fromCents(totals.subtotalCents),
+  discount: fromCents(totals.discountCents),
   tax: fromCents(totals.taxCents),
   shipping: fromCents(totals.shippingCents),
   total: fromCents(totals.totalCents),
@@ -45,4 +67,4 @@ const deliveryOptions = (subtotalCents) =>
     price: fromCents(shippingCents(subtotalCents || 1, method)),
   }));
 
-module.exports = { deliveryMethods, unitPriceCents, computeTotals, totalsToJSON, deliveryOptions };
+module.exports = { deliveryMethods, unitPriceCents, applyDiscount, computeTotals, totalsToJSON, deliveryOptions };

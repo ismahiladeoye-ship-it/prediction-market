@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { login, chooseSize, findProduct, createProduct, stockOf, fillAddress, lastEmail, money } = require('./helpers');
+const { login, chooseSize, findProduct, createProduct, setOffer, stockOf, fillAddress, lastEmail, money } = require('./helpers');
 
 // Tests share the demo account, so its bag may hold something from the one before.
 const emptyBag = async (page) => expect((await page.request.delete('/api/cart/clear')).ok()).toBe(true);
@@ -84,6 +84,81 @@ test.describe('cart and checkout', () => {
     await other.goto(text.match(/View your order: (\S+)/)[1]);
     await expect(other).toHaveURL(orderUrl);
     await expect(other.getByTestId('order-status')).toHaveText('Waiting to be sourced');
+  });
+
+  test('joining the mailing list after 40 seconds takes 10% off select items @phone', async ({ page, request }) => {
+    const product = await findProduct(request, 'inStock=true&minPrice=60');
+    const fullPrice = await createProduct(request, { name: `Full price ${Date.now()}`, price: 55 });
+    await setOffer(request, { productIds: [product._id] });
+    const email = `joiner${Date.now()}@gmail.com`;
+    const offer = page.getByRole('dialog', { name: '10% off select items' });
+    await page.clock.install();
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Sign up for 10% off select items' })).toBeVisible();
+    await page.clock.runFor(38000);
+    await expect(offer).toBeHidden();
+    await page.clock.runFor(3000);
+    await offer.getByLabel('Email').fill(email);
+    await offer.getByRole('button', { name: 'Get my 10% off' }).click();
+    const joined = page.getByRole('dialog', { name: "You're in" });
+    const code = await joined.getByText(/^GIS10-/).textContent();
+    const { text } = await lastEmail(request, email, /10% off code/);
+    expect(text).toContain(code);
+    await joined.getByRole('link', { name: 'See the items' }).click();
+    await expect(page).toHaveURL(/\/offer$/);
+    await expect(joined).toBeHidden();
+    const items = page.getByRole('main');
+    await expect(items.getByText(`Your code ${code} is on your bag`)).toBeVisible();
+    await expect(items.getByRole('article')).toHaveCount(1);
+    await expect(items.getByRole('link', { name: product.name }).first()).toBeVisible();
+
+    // It takes nothing off anything else.
+    await addToBag(page, fullPrice);
+    await page.goto('/cart');
+    await expect(page.getByText(`Code ${code}`)).toBeVisible();
+    await expect(page.getByText('None are in your bag yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Discount', { exact: true })).toBeHidden();
+
+    // 10% tax is set for the tests; delivery is free from £50.
+    await addToBag(page, product);
+    await page.goto('/checkout');
+    await expect(page.getByText(`Code ${code}`)).toBeVisible();
+    const discount = Math.round(product.price * 10) / 100;
+    const total = Math.round((fullPrice.price + product.price - discount) * 110) / 100;
+    await expect(page.getByText(`−${money(discount)}`)).toBeVisible();
+    await expect(page.getByTestId('order-total')).toHaveText(money(total));
+    await fillAddress(page);
+    await page.getByLabel('Email address').fill(email);
+    await payWith(page, 'card');
+    await fillCard(page, '4242 4242 4242 4242');
+    await page.getByRole('button', { name: `Pay ${money(total)}` }).click();
+    await expect(page.getByText('Your payment was received')).toBeVisible();
+    await expect(page.getByText(`−${money(discount)}`, { exact: true })).toBeVisible();
+
+    // A second code, for the same person: one each, so they can take it off and carry on.
+    await page.goto('/');
+    await page.clock.runFor(60000);
+    await expect(offer).toBeHidden();
+    const footer = page.getByRole('contentinfo');
+    await footer.getByLabel('Email').fill(email);
+    await footer.getByRole('button', { name: 'Subscribe' }).click();
+    await expect(footer.getByText(/Your code is GIS10-/)).toBeVisible();
+    await addToBag(page, product);
+    await page.goto('/checkout');
+    await fillAddress(page);
+    await page.getByLabel('Email address').fill(email);
+    await payWith(page, 'card');
+    await expect(page.getByRole('alert').getByText("You've already used one of our codes. Remove it to carry on.").first()).toBeVisible();
+    await page.getByRole('button', { name: 'Remove discount code' }).click();
+    await expect(page.getByRole('button', { name: 'Have a discount code?' })).toBeVisible();
+    await payWith(page, 'card');
+    await expect(page.getByLabel('Card number')).toBeVisible();
+
+    // The email's link takes them off the list.
+    const link = new URL(text.match(/Unsubscribe: (\S+)/)[1]);
+    await page.goto(link.pathname + link.search);
+    await page.getByRole('button', { name: 'UNSUBSCRIBE' }).click();
+    await expect(page.getByText("You've been unsubscribed.", { exact: false })).toBeVisible();
   });
 
   test('signing in half-way keeps the bag and comes back to checkout', async ({ page, request }) => {

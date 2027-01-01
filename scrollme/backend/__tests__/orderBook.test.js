@@ -74,6 +74,7 @@ describe('order book', () => {
       orders: 3,
       itemsSold: 5,
       productSales: 420,
+      discounts: 0,
       delivery: 3.99,
       tax: 0,
       total: 423.99,

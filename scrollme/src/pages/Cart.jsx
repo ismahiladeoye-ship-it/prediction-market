@@ -13,6 +13,7 @@ import { toggleWishlist } from '../store/slices/wishlistSlice';
 import { formatPrice } from '../utils/format';
 import { imageSrc, fallbackTo } from '../utils/imageFallback';
 import SignInToSeeBag from '../components/auth/SignInToSeeBag';
+import DiscountCode from '../components/DiscountCode';
 
 const Container = styled.div``;
 
@@ -410,6 +411,7 @@ const Cart = () => {
                 <PriceDetail>
                   <ProductPrice>{formatPrice(item.price)}</ProductPrice>
                   {item.quantity > 1 && <LineTotal>{formatPrice(item.lineTotal)} total</LineTotal>}
+                  {item.discount > 0 && <LineTotal>−{formatPrice(item.discount)} with your code</LineTotal>}
                 </PriceDetail>
               </Product>
             ))}
@@ -421,6 +423,12 @@ const Cart = () => {
               <SummaryItemText>Subtotal</SummaryItemText>
               <SummaryItemPrice>{formatPrice(summary.subtotal)}</SummaryItemPrice>
             </SummaryItem>
+            {summary.discount > 0 && (
+              <SummaryItem>
+                <SummaryItemText>Discount</SummaryItemText>
+                <SummaryItemPrice>−{formatPrice(summary.discount)}</SummaryItemPrice>
+              </SummaryItem>
+            )}
             {summary.tax > 0 && (
               <SummaryItem>
                 <SummaryItemText>Tax</SummaryItemText>
@@ -432,6 +440,7 @@ const Cart = () => {
               <SummaryItemPrice>{summary.shipping > 0 ? formatPrice(summary.shipping) : 'Free'}</SummaryItemPrice>
             </SummaryItem>
             {toFreeDelivery > 0 && <DeliveryNote role='status'>Spend {formatPrice(toFreeDelivery)} more for free UK delivery</DeliveryNote>}
+            {!isEmpty && <DiscountCode />}
             <SummaryItem type='total'>
               <SummaryItemText>Total</SummaryItemText>
               <SummaryItemPrice>{formatPrice(summary.total)}</SummaryItemPrice>

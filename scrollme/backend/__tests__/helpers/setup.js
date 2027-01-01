@@ -5,6 +5,7 @@ const { createApp } = require('../../api/app');
 const { resetConfig } = require('../../api/config/env');
 const User = require('../../api/models/userModel');
 const Product = require('../../api/models/productModel');
+const { getOffer, saveOffer } = require('../../api/services/discounts');
 const { encrypt, totp } = require('../../api/services/mfa');
 
 const STRONG_PASSWORD = 'Str0ng!Passw0rd';
@@ -81,6 +82,15 @@ const createProduct = (overrides = {}) =>
     ...overrides,
   });
 
+// The mailing-list offer: changes some of its terms, or adds a new £75 product to it.
+// Plain createProduct() makes one it doesn't cover.
+const changeOffer = async (changes) => saveOffer({ ...(await getOffer()), ...changes });
+const createOfferProduct = async (overrides) => {
+  const product = await createProduct({ name: 'Trainers', sizes: [], price: 75, ...overrides });
+  await changeOffer({ productIds: [...(await getOffer()).productIds, product.id] });
+  return product;
+};
+
 // Code emails are sent after the response; waits for one (to `to`, if given)
 // and returns its 6-digit code.
 const emailedCode = async (mailSpy, to) => {
@@ -92,4 +102,4 @@ const emailedCode = async (mailSpy, to) => {
   throw new Error('No code email was sent');
 };
 
-module.exports = { useTestApp, createUser, signedInAgent, createProduct, emailedCode, STRONG_PASSWORD, TEST_MFA_SECRET };
+module.exports = { useTestApp, createUser, signedInAgent, createProduct, changeOffer, createOfferProduct, emailedCode, STRONG_PASSWORD, TEST_MFA_SECRET };

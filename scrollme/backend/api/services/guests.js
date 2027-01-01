@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const Cart = require('../models/cartModel');
 const GuestCart = require('../models/guestCartModel');
 const Order = require('../models/orderModel');
-const { baseCookie, derivedKey, signTyped, verifyTyped } = require('./tokens');
+const { baseCookie, derivedKey, linkKey, isLinkKey, signTyped, verifyTyped } = require('./tokens');
 
 // Shopping without an account. Two cookies, neither readable by scripts:
 //   guestBag     a random token that finds this browser's bag
@@ -53,17 +53,16 @@ const saveBag = async (req, res, bag) => {
   await bag.save();
 };
 
-// Takes the bag this browser filled before its owner signed in, once: the
-// guest copy is deleted as it is read, so two requests cannot both add it.
+// Takes the bag this browser filled before its owner signed in (or null), once:
+// the guest copy is deleted as it is read, so two requests cannot both add it.
 const takeGuestBag = async (req, res) => {
   const key = guestBagKey(req);
-  if (!key) return [];
+  if (!key) return null;
   res.clearCookie(BAG_COOKIE, cookieOptions());
   // An order left unpaid joins the account as well, so checking out again
   // replaces it instead of finding its own items on hold.
   await Order.updateMany({ guestKey: key, status: 'pending_payment' }, { $set: { userId: req.user._id }, $unset: { guestKey: 1 } });
-  const bag = await GuestCart.findOneAndDelete({ key }).lean();
-  return bag?.items || [];
+  return GuestCart.findOneAndDelete({ key }).lean();
 };
 
 const ordersKey = () => derivedKey('guest-orders');
@@ -87,15 +86,10 @@ const rememberGuestOrder = (req, res, orderId) => {
 
 const forgetGuestOrders = (res) => res.clearCookie(ORDERS_COOKIE, cookieOptions());
 
-// The private link in a guest's order emails. The key proves the link came
-// from us; it is worked out from the order id, so nothing extra is stored.
-const orderLinkKey = (orderId) => crypto.createHmac('sha256', derivedKey('guest-order-link')).update(String(orderId)).digest('base64url');
-const guestOrderPath = (orderId) => `/api/orders/${orderId}/open?key=${orderLinkKey(orderId)}`;
-const isOrderLinkKey = (orderId, key) => {
-  const given = Buffer.from(String(key || ''));
-  const expected = Buffer.from(orderLinkKey(orderId));
-  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
-};
+// The private link in a guest's order emails.
+const ORDER_LINK = 'guest-order-link';
+const guestOrderPath = (orderId) => `/api/orders/${orderId}/open?key=${linkKey(ORDER_LINK, orderId)}`;
+const isOrderLinkKey = (orderId, key) => isLinkKey(ORDER_LINK, orderId, key);
 
 // Whose order is it? An account's order belongs to that account. A guest's
 // belongs to a browser that placed it or opened its emailed link, and, once

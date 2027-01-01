@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import OrderSummary from '../components/OrderSummary';
 import SignInToSeeBag from '../components/auth/SignInToSeeBag';
+import DiscountCode from '../components/DiscountCode';
 import { viewCart } from '../store/slices/cartSlice';
 import { placeOrderAPI } from '../services/orders/orderService';
 import { getErrorMessage } from '../api/client';
@@ -130,7 +131,9 @@ const Checkout = () => {
       document.getElementById(`checkout-${Object.keys(found)[0]}`)?.focus();
       return;
     }
-    setSheet('pay');
+    // The shop would refuse the order, so point at the code first.
+    if (cart.discountProblem) setRefused({ box: 'discountCode' });
+    else setSheet('pay');
   };
 
   // Step 2: create the order and go to the payment page for the chosen method.
@@ -340,7 +343,17 @@ const Checkout = () => {
             {!loaded ? (
               <Spinner color='var(--ink)' />
             ) : (
-              <OrderSummary summary={cart.summary} compact>
+              <OrderSummary
+                summary={cart.summary}
+                compact
+                beforeTotal={
+                  <DiscountCode
+                    id='checkout-discountCode'
+                    refused={errors.discountCode}
+                    onChange={() => setErrors((errs) => ({ ...errs, discountCode: undefined }))}
+                  />
+                }
+              >
                 <Button type='submit' disabled={submitting || cart.issues.length > 0 || cart.items.length === 0}>
                   {submitting ? 'PLACING ORDER…' : 'PLACE ORDER'}
                 </Button>

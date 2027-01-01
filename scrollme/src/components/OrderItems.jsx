@@ -48,6 +48,7 @@ const OrderItems = ({ items }) =>
         <Meta>
           {item.size ? `Size ${item.size} · ` : ''}
           {item.quantity} × {formatPrice(item.unitPrice)}
+          {item.discount > 0 && ` · −${formatPrice(item.discount)} discount`}
         </Meta>
       </Body>
       <Price>{formatPrice(item.lineTotal)}</Price>

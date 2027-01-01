@@ -1,4 +1,8 @@
-import reducer, { addToCart, resetCart } from './cartSlice';
+import reducer, { addDiscount, addToCart, hasSavedBag, removeDiscount, resetCart, viewCart } from './cartSlice';
+import { makeStore } from '../store';
+import { viewCartAPI } from '../../services/cart/cartService';
+
+jest.mock('../../services/cart/cartService');
 
 const serverCart = {
   items: [{ productId: 'p1', name: 'Shirt', size: 'M', quantity: 2, price: 10, lineTotal: 20 }],
@@ -20,6 +24,40 @@ describe('cart slice', () => {
     const state = reducer(undefined, { type: addToCart.rejected.type, payload: 'Only 1 left in stock' });
     expect(state.status).toBe('failed');
     expect(state.error).toBe('Only 1 left in stock');
+  });
+
+  it('keeps the discount code, or why it takes nothing off, until it is removed', () => {
+    const summary = { ...serverCart.summary, discount: 2, total: 40 };
+    const added = reducer(undefined, {
+      type: addDiscount.fulfilled.type,
+      payload: { ...serverCart, summary, discountCode: 'GIS10-7K4M2Q', discountPercent: 10 },
+    });
+    expect(added).toMatchObject({
+      discountCode: 'GIS10-7K4M2Q',
+      discountPercent: 10,
+      discountProblem: null,
+      summary: { discount: 2, total: 40 },
+    });
+    const expired = { ...serverCart, discountCode: 'GIS10-7K4M2Q', discountProblem: 'That code has expired.' };
+    expect(reducer(added, { type: addToCart.fulfilled.type, payload: expired }).discountProblem).toBe('That code has expired.');
+    expect(reducer(added, { type: removeDiscount.fulfilled.type, payload: serverCart })).toMatchObject({
+      discountCode: null,
+      discountPercent: null,
+      discountProblem: null,
+    });
+  });
+
+  it('remembers a bag to load next time, even one that only holds a code', async () => {
+    const empty = { ...serverCart, items: [], totalQuantity: 0 };
+    const load = async (cart) => {
+      viewCartAPI.mockResolvedValue(cart);
+      await makeStore().dispatch(viewCart());
+      return hasSavedBag();
+    };
+    expect(await load(serverCart)).toBe(true);
+    expect(await load(empty)).toBe(false);
+    expect(await load({ ...empty, discountCode: 'GIS10-7K4M2Q' })).toBe(true);
+    expect(await load(empty)).toBe(false);
   });
 
   it('clears on logout', () => {

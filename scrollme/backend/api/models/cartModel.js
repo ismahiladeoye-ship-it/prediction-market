@@ -26,6 +26,8 @@ const cartSchema = new mongoose.Schema(
         },
       },
     ],
+    // Checked each time the bag is priced (services/discounts.js).
+    discountCode: String,
   },
   { timestamps: true }
 );

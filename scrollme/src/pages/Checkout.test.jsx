@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import Checkout from './Checkout';
 import { renderWithProviders } from '../test/renderWithProviders';
-import { viewCartAPI } from '../services/cart/cartService';
+import { removeDiscountAPI, viewCartAPI } from '../services/cart/cartService';
 import { placeOrderAPI } from '../services/orders/orderService';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { listCategoriesAPI } from '../services/products/productService';
@@ -92,6 +92,57 @@ describe('checkout without an account', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Confirm/ }));
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Email address')).toHaveFocus());
+  });
+});
+
+describe('checkout with a discount code', () => {
+  const discounted = {
+    ...bag,
+    summary: { ...bag.summary, discount: 4, total: 38.99 },
+    discountCode: 'GIS10-7K4M2Q',
+    discountPercent: 10,
+    discountProblem: null,
+  };
+  const codeBox = () => document.getElementById('checkout-discountCode');
+
+  it('shows what comes off', async () => {
+    viewCartAPI.mockResolvedValue(discounted);
+    await openCheckout();
+    expect(screen.getByText('Discount').nextSibling).toHaveTextContent('−£4.00');
+    expect(screen.getByTestId('order-total')).toHaveTextContent('£38.99');
+  });
+
+  it('points at a code that no longer works before asking how they want to pay', async () => {
+    viewCartAPI.mockResolvedValue({ ...bag, discountCode: 'GIS10-7K4M2Q', discountProblem: 'That code has expired.' });
+    removeDiscountAPI.mockResolvedValue(bag);
+    await openCheckout();
+    fillAddress();
+    type('Email address', 'ada@example.com');
+    await placeOrder();
+    expect(codeBox()).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove discount code' }));
+    await screen.findByRole('button', { name: 'Have a discount code?' });
+    await placeOrder();
+    expect(await screen.findByRole('dialog', { name: 'Secure Payment' })).toBeInTheDocument();
+  });
+
+  // The shop only learns a guest's email address, and so whether they have used a code before, with the order.
+  it('says at the code why the shop turned it down', async () => {
+    const message = "You've already used one of our codes. Remove it to carry on.";
+    viewCartAPI.mockResolvedValue(discounted);
+    removeDiscountAPI.mockResolvedValue(bag);
+    placeOrderAPI.mockRejectedValue({ response: { data: { message, details: [{ field: 'discountCode', message }] } } });
+    await openCheckout();
+    fillAddress();
+    type('Email address', 'ada@example.com');
+    await placeOrder();
+    fireEvent.click(await screen.findByRole('button', { name: /Confirm/ }));
+    await waitFor(() => expect(codeBox()).toHaveFocus());
+    expect(codeBox()).toHaveTextContent(message);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove discount code' }));
+    await waitFor(() => expect(codeBox()).not.toHaveTextContent(message));
+    expect(screen.getByTestId('order-total')).toHaveTextContent('£42.99');
   });
 });
 

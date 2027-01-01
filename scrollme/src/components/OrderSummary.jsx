@@ -26,13 +26,20 @@ const SummaryItem = styled.div`
   font-size: ${(props) => props.type === 'total' && '24px'};
 `;
 
-const OrderSummary = ({ summary, title = 'ORDER SUMMARY', compact = false, children }) => (
+// `beforeTotal` is for the discount code box at checkout.
+const OrderSummary = ({ summary, title = 'ORDER SUMMARY', compact = false, beforeTotal, children }) => (
   <Summary>
     <SummaryTitle>{title}</SummaryTitle>
     <SummaryItem compact={compact}>
       <span>Subtotal</span>
       <span>{formatPrice(summary?.subtotal)}</span>
     </SummaryItem>
+    {summary?.discount > 0 && (
+      <SummaryItem compact={compact}>
+        <span>Discount</span>
+        <span>−{formatPrice(summary.discount)}</span>
+      </SummaryItem>
+    )}
     {summary?.tax > 0 && (
       <SummaryItem compact={compact}>
         <span>Tax</span>
@@ -43,6 +50,7 @@ const OrderSummary = ({ summary, title = 'ORDER SUMMARY', compact = false, child
       <span>Delivery</span>
       <span>{summary?.shipping > 0 ? formatPrice(summary.shipping) : 'Free'}</span>
     </SummaryItem>
+    {beforeTotal}
     <SummaryItem compact={compact} type='total'>
       <span>Total</span>
       <span data-testid='order-total'>{formatPrice(summary?.total)}</span>

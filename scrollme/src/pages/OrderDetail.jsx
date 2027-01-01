@@ -17,6 +17,7 @@ import PaymentMethodSheet from '../components/payment/PaymentMethodSheet';
 import { getPaymentMethodsAPI } from '../services/payments/paymentService';
 import { unavailableMethods } from '../utils/paymentMethods';
 import { trackPurchase } from '../utils/analytics';
+import { markOfferSeen } from '../utils/welcomeOffer';
 
 const OrderDetail = () => {
   const { orderId } = useParams();
@@ -78,7 +79,9 @@ const OrderDetail = () => {
   }, [load, checkout, dispatch]);
 
   useEffect(() => {
-    if (checkout === 'success' && order?.payment.status === 'paid') trackPurchase(order);
+    if (checkout !== 'success' || order?.payment.status !== 'paid') return;
+    trackPurchase(order);
+    markOfferSeen(); // not straight after paying, perhaps for one of the items on offer
   }, [checkout, order]);
 
   const handlePay = async () => {

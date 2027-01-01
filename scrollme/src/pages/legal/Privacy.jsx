@@ -29,9 +29,9 @@ const Privacy = () => {
           don&apos;t need an account to order.
         </li>
         <li>
-          <strong>Your orders:</strong> what you bought, the delivery name, address and phone number, your email address, and the payment
-          status and reference. We use these to deliver your order, keep you updated and handle returns, and we keep order records because
-          tax law requires it.
+          <strong>Your orders:</strong> what you bought, any discount code you used, the delivery name, address and phone number, your email
+          address, and the payment status and reference. We use these to deliver your order, keep you updated and handle returns, and we
+          keep order records because tax law requires it.
         </li>
         <li>
           <strong>Payments:</strong> card and wallet details are entered on Stripe&apos;s secure page and go straight to Stripe. We never
@@ -42,8 +42,9 @@ const Privacy = () => {
           (such as a phone number, order number, or the item, size and budget for a sourcing request). We use these to answer you.
         </li>
         <li>
-          <strong>Newsletter:</strong> your email address, only if you sign up. We use it to tell you about new drops and restocks. You can
-          ask us to remove you at any time.
+          <strong>Our mailing list:</strong> your email address, when you signed up and which form you used, only if you sign up. We use
+          these to send you any discount code that comes with it, tell you about new drops and restocks, and show that you agreed to hear
+          from us. You can unsubscribe with the link in our marketing emails, or ask us to remove you, at any time.
         </li>
         <li>
           <strong>Your bag and wishlist:</strong> the items you save, so they are there when you come back.
@@ -63,7 +64,7 @@ const Privacy = () => {
         {visitCountEnabled() && (
           <li>To count visits without cookies: our legitimate interest in improving the shop. You can say no at any time (see below).</li>
         )}
-        <li>To send the newsletter: your consent, which you can withdraw at any time.</li>
+        <li>To send marketing emails: your consent, which you can withdraw at any time.</li>
       </ul>
 
       <h2 id='cookies'>Cookies and storage on your device</h2>
@@ -119,7 +120,8 @@ const Privacy = () => {
         </li>
         <li>
           Your browser&apos;s local storage keeps your wishlist, whether you have a bag, and your basic profile (your name, email address
-          and whether you are signed in) so pages load straight away, and your cookie choice.
+          and whether you are signed in) so pages load straight away, your cookie choice, and whether you have seen our mailing-list offer,
+          so it doesn&apos;t keep opening.
         </li>
       </ul>
       <p>Stripe&apos;s payment page sets its own cookies, described in Stripe&apos;s privacy policy.</p>
@@ -128,7 +130,7 @@ const Privacy = () => {
       <p>We don&apos;t sell your personal information. We share it only with services that help us run the shop:</p>
       <ul>
         <li>Stripe, which processes payments.</li>
-        <li>The company that hosts our website and database, and our email provider, which sends order and account emails.</li>
+        <li>The company that hosts our website and database, and our email provider, which sends our emails.</li>
         {visitCountEnabled() && (
           <li>Cloudflare, which counts visits for us without cookies, unless you press Reject on our cookie notice.</li>
         )}
@@ -152,7 +154,9 @@ const Privacy = () => {
         <li>A bag without an account: 30 days after you last change it.</li>
         <li>Order records: six years after the order, as tax law requires.</li>
         <li>Messages: until your enquiry is dealt with and for up to two years afterwards, in case you get back in touch.</li>
-        <li>Newsletter: until you unsubscribe.</li>
+        <li>
+          Our mailing list: until you unsubscribe. After that we keep your address only on a list of people not to send marketing emails to.
+        </li>
       </ul>
 
       <h2>Your rights</h2>
