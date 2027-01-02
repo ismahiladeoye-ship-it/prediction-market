@@ -8,11 +8,12 @@
 // paid. Those say what was bought, never who by: no names, emails, addresses or
 // phone numbers.
 //
-// Cloudflare Web Analytics (REACT_APP_CF_ANALYTICS_TOKEN, the 32-character token in
-// the snippet from Cloudflare > Web Analytics > Manage site): counts visits without
-// cookies or anything else kept on the visitor's device. UK rules let a shop count
-// like that without asking first, as long as it says so and stops for anyone who
-// objects, so it runs until someone presses Reject. Signed-in staff are not counted.
+// Vercel Web Analytics (REACT_APP_VERCEL_ANALYTICS=on, with Web Analytics enabled for
+// the project in Vercel): counts visits without cookies or anything else kept on the
+// visitor's device. UK rules let a shop count like that without asking first, as long
+// as it says so (the privacy policy does, one tap from the cookie notice) and stops
+// for anyone who objects, so it runs until someone presses Reject. Signed-in staff are
+// not counted.
 //
 // Neither counts the staff pages (/admin) or the unsubscribe page, whose address
 // has a private key in it. With both off, the cookie notice stays the simple "OK"
@@ -21,8 +22,7 @@
 // Read when used (the build writes the value in), so tests can set it.
 export const gaId = () => (process.env.REACT_APP_GA_ID || '').trim();
 export const analyticsEnabled = () => /^G-[A-Z0-9]{4,}$/.test(gaId());
-const cloudflareToken = () => (process.env.REACT_APP_CF_ANALYTICS_TOKEN || '').trim();
-export const visitCountEnabled = () => /^[0-9a-f]{32}$/i.test(cloudflareToken());
+export const visitCountEnabled = () => (process.env.REACT_APP_VERCEL_ANALYTICS || '').trim().toLowerCase() === 'on';
 // Either one on means there is a choice to make on the cookie notice.
 export const countingEnabled = () => analyticsEnabled() || visitCountEnabled();
 
@@ -121,31 +121,37 @@ let staff = false;
 let counterAdded = false;
 const mayCount = () => !staff && !notMeasured(window.location.pathname) && getConsent() !== 'rejected';
 
-// Starts Cloudflare's count. Safe to call on every page: it adds the script once.
+// Only the page itself is sent, with any utm_ tags (they say which post or advert a
+// link was in): no searches, keys or anything else after the "?", and no order numbers.
+const pageOnly = (address) => {
+  const { origin, pathname, searchParams } = new URL(address);
+  const tags = new URLSearchParams([...searchParams].filter(([name]) => name.startsWith('utm_'))).toString();
+  return origin + pathname.replace(/^\/orders\/.*/, '/orders') + (tags && `?${tags}`);
+};
+
+// Starts Vercel's count. Safe to call on every page: it adds the script once, and the
+// script then counts page changes inside the shop by itself.
 export const countVisits = (isStaff = staff) => {
   staff = isStaff;
   if (!visitCountEnabled() || counterAdded || !mayCount()) return;
-  // Cloudflare's script reads window.__cfBeacon before everything it sends, and sends
-  // nothing when that is empty. So this is the off switch: it stops the count at once
-  // after Reject or a staff sign-in, without reloading the page.
-  let settings;
-  const hasSwitch = Reflect.defineProperty(window, '__cfBeacon', {
-    configurable: true,
-    get: () => (mayCount() ? settings : undefined),
-    set: (value) => {
-      settings = value;
-    },
-  });
-  if (!hasSwitch) return;
   counterAdded = true;
-  // Coming back from the payment page is not a new visit.
+  // Holds instructions until the script arrives (Vercel's own snippet).
+  window.va =
+    window.va ||
+    function va(...instruction) {
+      window.vaq = window.vaq || [];
+      window.vaq.push(instruction);
+    };
+  // Asked before everything it sends, and null sends nothing. So this is also the off
+  // switch: it stops the count at once after Reject or a staff sign-in.
+  window.va('beforeSend', (event) => (mayCount() ? { ...event, url: pageOnly(event.url) } : null));
+  // Coming back from the payment page is not a new way of finding the shop.
   if (new URLSearchParams(window.location.search).has('checkout')) {
     Reflect.defineProperty(document, 'referrer', { configurable: true, value: `${window.location.origin}/` });
   }
   const s = document.createElement('script');
-  s.type = 'module';
-  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-  s.dataset.cfBeacon = JSON.stringify({ token: cloudflareToken() });
+  s.defer = true;
+  s.src = '/_vercel/insights/script.js';
   document.head.appendChild(s);
 };
 

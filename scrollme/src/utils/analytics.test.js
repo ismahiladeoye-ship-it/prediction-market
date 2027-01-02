@@ -148,40 +148,48 @@ describe('Google Analytics', () => {
   });
 });
 
-describe('Cloudflare visit count', () => {
-  const TOKEN = '0123456789abcdef0123456789abcdef';
-  const OLD = { ga: process.env.REACT_APP_GA_ID, cf: process.env.REACT_APP_CF_ANALYTICS_TOKEN };
-  const scripts = () => document.head.querySelectorAll('script[src^="https://static.cloudflareinsights.com/"]');
-  // Cloudflare's script saves its settings here when it starts, then looks again
-  // before everything it sends and sends nothing if it finds nothing.
-  const cloudflareStarts = () => {
-    window.__cfBeacon = { token: TOKEN };
+describe('Vercel visit count', () => {
+  const OLD = { ga: process.env.REACT_APP_GA_ID, vercel: process.env.REACT_APP_VERCEL_ANALYTICS };
+  const scripts = () => document.head.querySelectorAll('script[src="/_vercel/insights/script.js"]');
+  // Vercel's script takes the instructions left for it when it starts, and asks
+  // beforeSend about everything it is about to send: null means send nothing.
+  let ask;
+  const vercelStarts = () => {
+    window.va = (command, value) => {
+      if (command === 'beforeSend') ask = value;
+    };
+    window.vaq.forEach(([command, value]) => window.va(command, value));
   };
-  const wouldSend = () => Boolean(window.__cfBeacon);
+  const wouldSend = () => ask({ type: 'pageview', url: window.location.href })?.url.replace(window.location.origin, '') ?? null;
+
+  const clean = () => {
+    scripts().forEach((s) => s.remove());
+    delete window.va;
+    delete window.vaq;
+    delete document.referrer;
+    ask = undefined;
+  };
 
   beforeEach(() => {
     localStorage.clear();
-    scripts().forEach((s) => s.remove());
-    delete window.__cfBeacon;
-    delete document.referrer;
+    clean();
     window.history.pushState({}, '', '/shoes/p1');
     delete process.env.REACT_APP_GA_ID;
-    process.env.REACT_APP_CF_ANALYTICS_TOKEN = TOKEN;
+    process.env.REACT_APP_VERCEL_ANALYTICS = 'on';
     analytics._resetForTests();
   });
 
   afterAll(() => {
-    delete window.__cfBeacon;
-    delete document.referrer;
-    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_CF_ANALYTICS_TOKEN: OLD.cf }).forEach(([name, value]) => {
+    clean();
+    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_VERCEL_ANALYTICS: OLD.vercel }).forEach(([name, value]) => {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     });
   });
 
-  it.each([undefined, '', 'G-JW12345', '<script>', `${TOKEN}0`])('does nothing until it is switched on (%s)', (value) => {
-    if (value === undefined) delete process.env.REACT_APP_CF_ANALYTICS_TOKEN;
-    else process.env.REACT_APP_CF_ANALYTICS_TOKEN = value;
+  it.each([undefined, '', 'off', 'false'])('does nothing until it is switched on (%s)', (value) => {
+    if (value === undefined) delete process.env.REACT_APP_VERCEL_ANALYTICS;
+    else process.env.REACT_APP_VERCEL_ANALYTICS = value;
     analytics.countVisits(false);
     expect(scripts()).toHaveLength(0);
     expect(analytics.countingEnabled()).toBe(false);
@@ -192,26 +200,24 @@ describe('Cloudflare visit count', () => {
     analytics.countVisits(false);
     analytics.acceptAnalytics();
     expect(scripts()).toHaveLength(1);
-    expect(scripts()[0].type).toBe('module');
-    expect(JSON.parse(scripts()[0].getAttribute('data-cf-beacon'))).toEqual({ token: TOKEN });
-    cloudflareStarts();
-    expect(wouldSend()).toBe(true);
+    vercelStarts();
+    expect(wouldSend()).toBe('/shoes/p1');
   });
 
   it('stops at once on Reject, and starts again on Accept', () => {
     analytics.countVisits(false);
-    cloudflareStarts();
+    vercelStarts();
     analytics.rejectAnalytics();
-    expect(wouldSend()).toBe(false);
+    expect(wouldSend()).toBeNull();
     analytics.acceptAnalytics();
-    expect(wouldSend()).toBe(true);
+    expect(wouldSend()).toBe('/shoes/p1');
   });
 
   it('stays off if Reject is pressed before the script has arrived', () => {
     analytics.countVisits(false);
     analytics.rejectAnalytics();
-    cloudflareStarts();
-    expect(wouldSend()).toBe(false);
+    vercelStarts();
+    expect(wouldSend()).toBeNull();
   });
 
   it('never loads for someone who already said no, until they press Accept', () => {
@@ -227,10 +233,10 @@ describe('Cloudflare visit count', () => {
     analytics.acceptAnalytics();
     expect(scripts()).toHaveLength(0);
     analytics.countVisits(false);
-    cloudflareStarts();
-    expect(wouldSend()).toBe(true);
+    vercelStarts();
+    expect(wouldSend()).toBe('/shoes/p1');
     analytics.countVisits(true);
-    expect(wouldSend()).toBe(false);
+    expect(wouldSend()).toBeNull();
   });
 
   it('never counts the staff pages, or the unsubscribe page', () => {
@@ -241,24 +247,32 @@ describe('Cloudflare visit count', () => {
     }
     window.history.pushState({}, '', '/');
     analytics.countVisits(false);
-    cloudflareStarts();
-    window.history.pushState({}, '', '/admin');
-    expect(wouldSend()).toBe(false);
+    vercelStarts();
+    for (const path of ['/admin', '/unsubscribe?id=1&key=secret']) {
+      window.history.pushState({}, '', path);
+      expect(wouldSend()).toBeNull();
+    }
   });
 
-  it('does not take someone coming back from the payment page for a new visit', () => {
+  it.each([
+    ['/orders/652f1c9e8b1d4a0012ab34cd?key=secret', '/orders'],
+    ['/orders/652f1c9e8b1d4a0012ab34cd?checkout=success', '/orders'],
+    ['/products?q=my%20name', '/products'],
+    ['/contact-us?email=sam%40example.com#form', '/contact-us'],
+    ['/?utm_source=tiktok&email=sam%40example.com', '/?utm_source=tiktok'],
+  ])('sends the page and nothing personal: %s', (address, sent) => {
+    window.history.pushState({}, '', address);
+    analytics.countVisits(false);
+    vercelStarts();
+    expect(wouldSend()).toBe(sent);
+  });
+
+  it('does not take the payment page for the website someone came from', () => {
     analytics.countVisits(false);
     expect(document.referrer).toBe('');
     analytics._resetForTests();
     window.history.pushState({}, '', '/orders/1?checkout=success');
     analytics.countVisits(false);
     expect(document.referrer).toBe(`${window.location.origin}/`);
-  });
-
-  it('leaves the shop alone when the browser will not allow the off switch', () => {
-    const define = jest.spyOn(Reflect, 'defineProperty').mockReturnValue(false);
-    expect(() => analytics.countVisits(false)).not.toThrow();
-    expect(scripts()).toHaveLength(0);
-    define.mockRestore();
   });
 });

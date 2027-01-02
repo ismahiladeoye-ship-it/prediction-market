@@ -62,7 +62,7 @@ const Privacy = () => {
         <li>To keep order and payment records: because the law requires it.</li>
         <li>To answer your messages and keep the website secure: our legitimate interest in running the shop properly.</li>
         {visitCountEnabled() && (
-          <li>To count visits without cookies: our legitimate interest in improving the shop. You can say no at any time (see below).</li>
+          <li>To count visits: our legitimate interest in improving our site. You can say no at any time (see below).</li>
         )}
         <li>To send marketing emails: your consent, which you can withdraw at any time.</li>
       </ul>
@@ -94,11 +94,11 @@ const Privacy = () => {
       )}
       {visitCountEnabled() && (
         <p>
-          <strong>Cloudflare Web Analytics</strong> counts visits for us without cookies. It shows us which pages people open, which website
-          they came from, their country, whether they use a phone or a computer, their browser, and how fast our pages load, so we can
-          improve the shop. It keeps nothing on your device, doesn&apos;t follow you to other websites and isn&apos;t used for adverts.
-          Cloudflare receives your IP address when your browser sends the count and may process it outside the UK. To turn it off, press
-          Reject on our cookie notice:{' '}
+          <strong>We count visits to our site</strong>, so we can improve it. The count uses no cookies and keeps nothing on your device. It
+          shows us which pages people open, which website they came from, roughly where they are (such as their country), and what kind of
+          device and browser they use. It doesn&apos;t tell us who you are, doesn&apos;t follow you to other websites or from one day to the
+          next, and isn&apos;t used for adverts. Vercel, the company that hosts our website, counts for us. It uses your IP address and
+          browser details to do this and may process them outside the UK. To turn it off, press Reject on our cookie notice:{' '}
           <button type='button' className='link-button' onClick={openCookieSettings}>
             open the cookie notice
           </button>
@@ -110,8 +110,8 @@ const Privacy = () => {
           <strong>accessToken</strong> and <strong>refreshToken</strong>: keep you signed in, for 7 days, renewed while you use the site.
         </li>
         <li>
-          <strong>guestBag</strong> and <strong>hasBag</strong>: remember your bag when you shop without an account, for 30 days after you
-          last change it.
+          <strong>guestBag</strong> and <strong>hasBag</strong>: remember your bag when you shop without an account, for up to 30 days after
+          you last use it.
         </li>
         <li>
           <strong>savedItems</strong>: remembers the products you save to your wishlist without an account, for 30 days after you last
@@ -136,9 +136,7 @@ const Privacy = () => {
       <ul>
         <li>Stripe, which processes payments.</li>
         <li>The company that hosts our website and database, and our email provider, which sends our emails.</li>
-        {visitCountEnabled() && (
-          <li>Cloudflare, which counts visits for us without cookies, unless you press Reject on our cookie notice.</li>
-        )}
+        {visitCountEnabled() && <li>Vercel, which counts visits for us, unless you press Reject on our cookie notice.</li>}
         {analyticsEnabled() && <li>Google, for Google Analytics, only if you accept analytics cookies.</li>}
         <li>Delivery companies, which receive your name, address and phone number to deliver your order.</li>
         <li>
