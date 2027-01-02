@@ -5,30 +5,30 @@ import { renderWithProviders } from '../../test/renderWithProviders';
 
 // The policy must describe the visitor counting that is really switched on.
 describe('Privacy policy', () => {
-  const OLD = { ga: process.env.REACT_APP_GA_ID, cf: process.env.REACT_APP_CF_ANALYTICS_TOKEN };
-  const set = (ga, cf) =>
-    Object.entries({ REACT_APP_GA_ID: ga, REACT_APP_CF_ANALYTICS_TOKEN: cf }).forEach(([name, value]) => {
+  const OLD = { ga: process.env.REACT_APP_GA_ID, vercel: process.env.REACT_APP_VERCEL_ANALYTICS };
+  const set = (ga, vercel) =>
+    Object.entries({ REACT_APP_GA_ID: ga, REACT_APP_VERCEL_ANALYTICS: vercel }).forEach(([name, value]) => {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     });
 
-  afterEach(() => set(OLD.ga, OLD.cf));
+  afterEach(() => set(OLD.ga, OLD.vercel));
 
   it('mentions neither counter when both are off', () => {
     set();
     renderWithProviders(<Privacy />);
     expect(screen.getByText(/We don't use advertising or analytics cookies/)).toBeInTheDocument();
-    expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/count visits/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Google Analytics/)).not.toBeInTheDocument();
   });
 
-  it("explains Cloudflare's count, who gets it, why we may, and how to say no", () => {
-    set('G-TEST1234', '0123456789abcdef0123456789abcdef');
+  it('says we count visits, who counts, why we may, and how to say no', () => {
+    set('G-TEST1234', 'on');
     renderWithProviders(<Privacy />);
-    expect(screen.getByText('Cloudflare Web Analytics')).toBeInTheDocument();
-    expect(screen.getByText(/counts visits for us without cookies\. It shows us which pages people open/)).toBeInTheDocument();
-    expect(screen.getByText(/To count visits without cookies: our legitimate interest/)).toBeInTheDocument();
-    expect(screen.getByText(/Cloudflare, which counts visits for us without cookies, unless you press Reject/)).toBeInTheDocument();
+    expect(screen.getByText('We count visits to our site')).toBeInTheDocument();
+    expect(screen.getByText(/shows us which pages people open, which website they came from/)).toBeInTheDocument();
+    expect(screen.getByText(/To count visits: our legitimate interest in improving our site/)).toBeInTheDocument();
+    expect(screen.getByText(/Vercel, which counts visits for us, unless you press Reject/)).toBeInTheDocument();
     expect(screen.getByText('Google Analytics')).toBeInTheDocument();
     const opened = jest.fn();
     window.addEventListener(OPEN_COOKIE_SETTINGS, opened);

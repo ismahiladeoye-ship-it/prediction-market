@@ -8,23 +8,32 @@ import { renderWithProviders } from '../test/renderWithProviders';
 const user = { id: 'u1', firstName: 'Sam', lastName: 'Taylor', email: 'sam@example.com', username: 'sam' };
 
 describe('Analytics', () => {
-  const OLD = process.env.REACT_APP_CF_ANALYTICS_TOKEN;
-  const scripts = () => document.head.querySelectorAll('script[data-cf-beacon]');
+  const OLD = process.env.REACT_APP_VERCEL_ANALYTICS;
+  const scripts = () => document.head.querySelectorAll('script[src="/_vercel/insights/script.js"]');
+  const counts = () => {
+    const [, ask] = window.vaq.find(([command]) => command === 'beforeSend');
+    return Boolean(ask({ type: 'pageview', url: window.location.href }));
+  };
+  const clean = () => {
+    scripts().forEach((s) => s.remove());
+    delete window.va;
+    delete window.vaq;
+  };
 
   beforeEach(() => {
     localStorage.clear();
-    scripts().forEach((s) => s.remove());
-    process.env.REACT_APP_CF_ANALYTICS_TOKEN = '0123456789abcdef0123456789abcdef';
+    clean();
+    process.env.REACT_APP_VERCEL_ANALYTICS = 'on';
     analytics._resetForTests();
   });
 
   afterAll(() => {
-    delete window.__cfBeacon;
-    if (OLD === undefined) delete process.env.REACT_APP_CF_ANALYTICS_TOKEN;
-    else process.env.REACT_APP_CF_ANALYTICS_TOKEN = OLD;
+    clean();
+    if (OLD === undefined) delete process.env.REACT_APP_VERCEL_ANALYTICS;
+    else process.env.REACT_APP_VERCEL_ANALYTICS = OLD;
   });
 
-  it('counts guests and customers, once per visit however many pages they open', () => {
+  it('counts guests and customers, and adds the script once however many pages they open', () => {
     const { store } = renderWithProviders(
       <>
         <Analytics />
@@ -36,8 +45,7 @@ describe('Analytics', () => {
     act(() => {
       store.dispatch(setUser({ ...user, roles: ['user'] }));
     });
-    window.__cfBeacon = { token: 'x' };
-    expect(window.__cfBeacon).toBeTruthy();
+    expect(counts()).toBe(true);
     expect(scripts()).toHaveLength(1);
   });
 
@@ -52,10 +60,10 @@ describe('Analytics', () => {
 
   it('stops counting when a member of staff signs in part way through', () => {
     const { store } = renderWithProviders(<Analytics />);
-    window.__cfBeacon = { token: 'x' };
+    expect(counts()).toBe(true);
     act(() => {
       store.dispatch(setUser({ ...user, roles: ['admin'] }));
     });
-    expect(window.__cfBeacon).toBeUndefined();
+    expect(counts()).toBe(false);
   });
 });

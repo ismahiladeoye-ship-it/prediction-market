@@ -64,10 +64,9 @@ const Actions = styled.div`
 `;
 
 const noticeText = () => {
-  if (!countingEnabled()) return 'We only use the cookies our website needs to work. No tracking or adverts.';
-  if (!visitCountEnabled()) return 'We use cookies to improve our site.';
-  if (!analyticsEnabled()) return 'We use cookies to run the shop and count visits without them. Reject turns the counting off.';
-  return 'We use cookies to improve our site, and count visits without them. Reject turns both off.';
+  if (analyticsEnabled()) return 'We use cookies to improve our site.';
+  if (visitCountEnabled()) return 'We count visits to improve our site.';
+  return 'We only use the cookies our website needs to work. No tracking or adverts.';
 };
 
 const dismissedSimple = () => {
@@ -84,9 +83,9 @@ const needsAnswer = () => (countingEnabled() ? getConsent() === null : !dismisse
 // With no visitor counting switched on (see utils/analytics.js) the shop only uses
 // the cookies it needs, which need no consent under UK rules, so it just tells
 // people. Otherwise it offers Accept or Reject, equally easy: Google Analytics only
-// loads after Accept, and Reject also stops Cloudflare's cookie-free count, which
-// has to say it is there and be easy to refuse. "Cookie settings" in the footer
-// reopens it.
+// loads after Accept, and Reject also stops Vercel's cookie-free count. The box keeps
+// to one short line (the owner's choice), so "Details" goes to the part of the privacy
+// policy that says we count visits. "Cookie settings" in the footer reopens it.
 const CookieNotice = () => {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);

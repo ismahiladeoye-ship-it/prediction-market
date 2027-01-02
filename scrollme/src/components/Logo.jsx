@@ -19,6 +19,8 @@ const WORDMARK =
 
 const Mark = styled.svg`
   display: block;
+  /* The drawing fills its box exactly, so rounding would shave a pixel off the edge. */
+  overflow: visible;
   height: ${({ $size }) => $size};
   width: auto;
   max-width: ${({ $stacked }) => ($stacked ? 'min(60vw, 300px)' : '100%')};

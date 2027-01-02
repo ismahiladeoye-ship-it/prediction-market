@@ -102,36 +102,34 @@ describe('CookieNotice with Google Analytics switched on', () => {
   });
 });
 
-describe('CookieNotice with visits counted by Cloudflare', () => {
-  const OLD = { ga: process.env.REACT_APP_GA_ID, cf: process.env.REACT_APP_CF_ANALYTICS_TOKEN };
+describe('CookieNotice with visits counted by Vercel', () => {
+  const OLD = { ga: process.env.REACT_APP_GA_ID, vercel: process.env.REACT_APP_VERCEL_ANALYTICS };
 
   beforeEach(() => {
     localStorage.clear();
-    process.env.REACT_APP_CF_ANALYTICS_TOKEN = '0123456789abcdef0123456789abcdef';
+    process.env.REACT_APP_VERCEL_ANALYTICS = 'on';
     analytics._resetForTests();
   });
 
   afterEach(() => {
-    delete window.__cfBeacon;
-    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_CF_ANALYTICS_TOKEN: OLD.cf }).forEach(([name, value]) => {
+    Object.entries({ REACT_APP_GA_ID: OLD.ga, REACT_APP_VERCEL_ANALYTICS: OLD.vercel }).forEach(([name, value]) => {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     });
   });
 
-  it('says so, and that Reject stops it, next to Google Analytics', () => {
+  it('keeps to one short line next to Google Analytics, with Details and Reject', () => {
     process.env.REACT_APP_GA_ID = 'G-TEST1234';
     renderWithProviders(<CookieNotice />);
-    expect(
-      screen.getByText(/We use cookies to improve our site, and count visits without them\. Reject turns both off\./)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/We use cookies to improve our site\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/privacy#cookies');
+    expect(screen.getByRole('button', { name: 'REJECT' })).toBeInTheDocument();
   });
 
-  it('offers the choice on its own too, without naming Google', () => {
+  it('offers the choice on its own too', () => {
     delete process.env.REACT_APP_GA_ID;
     renderWithProviders(<CookieNotice />);
-    expect(screen.getByText(/count visits without them\. Reject turns the counting off\./)).toBeInTheDocument();
-    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+    expect(screen.getByText(/We count visits to improve our site\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'REJECT' }));
     expect(localStorage.getItem(analytics.CONSENT_KEY)).toBe('rejected');
     expect(screen.queryByRole('region', { name: 'Cookies' })).not.toBeInTheDocument();
